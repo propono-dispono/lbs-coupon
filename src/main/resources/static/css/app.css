@@ -649,27 +649,27 @@ button {
     }
 }
 
-/* 我自己的位置：蓝色脉冲点 */
+/* 我自己的位置：绿色脉冲点，与红点（券的门店）区分开 */
 .me-dot {
     display: block;
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #0f766e;
+    background: #16a34a;
     border: 3px solid #fff;
-    box-shadow: 0 0 0 0 rgba(15, 118, 110, .6);
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, .6);
     animation: mePulse 2s infinite;
 }
 
 @keyframes mePulse {
     0% {
-        box-shadow: 0 0 0 0 rgba(15, 118, 110, .55);
+        box-shadow: 0 0 0 0 rgba(22, 163, 74, .55);
     }
     70% {
-        box-shadow: 0 0 0 16px rgba(15, 118, 110, 0);
+        box-shadow: 0 0 0 16px rgba(22, 163, 74, 0);
     }
     100% {
-        box-shadow: 0 0 0 0 rgba(15, 118, 110, 0);
+        box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
     }
 }
 
@@ -737,20 +737,67 @@ button {
 
 /* ==========================================================
    地址搜索框（替代原来的下拉框）
+   布局：品牌靠左，搜索框与按钮成组靠右，彼此留出 12px 间距
    ========================================================== */
 
-.loc-bar {
+.topbar {
+    gap: 12px;
+}
+
+.brand-mark {
+    margin-right: auto;
+}
+
+.search-wrap {
     position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 360px;
+    max-width: 40vw;
+    background: rgba(255, 255, 255, .16);
+    border: 1px solid rgba(255, 255, 255, .22);
+    border-radius: 999px;
+    padding: 8px 15px;
+    transition: background .18s, border-color .18s;
+}
+
+.search-wrap:focus-within {
+    background: rgba(255, 255, 255, .26);
+    border-color: rgba(255, 255, 255, .5);
+}
+
+/* 纯 CSS 画的放大镜，不用字体图标也不用图片 */
+.search-icon {
+    position: relative;
+    width: 12px;
+    height: 12px;
+    border: 1.8px solid rgba(255, 255, 255, .82);
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.search-icon::after {
+    content: '';
+    position: absolute;
+    right: -4px;
+    bottom: -3px;
+    width: 6px;
+    height: 1.8px;
+    background: rgba(255, 255, 255, .82);
+    transform: rotate(45deg);
+    border-radius: 1px;
 }
 
 .addr-input {
+    flex: 1;
+    min-width: 0;
     background: transparent;
     border: none;
     color: #fff;
     font-size: 13px;
     font-family: inherit;
     outline: none;
-    width: 210px;
     padding: 0;
 }
 

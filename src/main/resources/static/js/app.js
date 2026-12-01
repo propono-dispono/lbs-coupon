@@ -12,10 +12,17 @@
     var RADIUS_KM = 5;
 
     var state = {
+        /** 当前浏览中心：搜索选中的地点，或者定位后的位置。附近的券都相对它计算 */
         lat: 23.1245,
         lng: 113.3615,
         locationName: '棠下村',
-        /** 浏览器定位的精度（米）。null 表示当前位置是搜索选中的门店，不是真实定位 */
+        /**
+         * 我的真实定位。刻意与「浏览中心」分离：
+         * 搜索「大学城南」时中心会跳过去，但我本人还站在原地，
+         * 地图上要同时看到绿点（我在哪）和红点（券在哪），两者不能合并成一个。
+         */
+        myLat: null,
+        myLng: null,
         accuracy: null,
         coupons: [],
         stores: [],
@@ -95,8 +102,29 @@
         }
         $('coordText').textContent = coord;
 
-        $('radarSub').textContent = '以「' + state.locationName + '」为圆心，半径 '
-            + RADIUS_KM + ' 公里';
+        var sub = '以「' + state.locationName + '」为圆心，半径 ' + RADIUS_KM + ' 公里';
+        // 浏览中心和自己的位置不重合时，把两者距离说清楚，避免用户误以为定位错了
+        if (state.myLat !== null
+            && (Math.abs(state.myLat - state.lat) > 1e-6 || Math.abs(state.myLng - state.lng) > 1e-6)) {
+            var d = approxDistanceMeters(state.myLat, state.myLng, state.lat, state.lng);
+            sub += ' · 你的实际位置在此 ' + readableDistance(d) + ' 外';
+        }
+        $('radarSub').textContent = sub;
+    }
+
+    /** 球面距离（米），前端只用于显示「你离搜索中心多远」，与后端算法一致 */
+    function approxDistanceMeters(lat1, lng1, lat2, lng2) {
+        var R = 6371008.8;
+        var dLat = (lat2 - lat1) * Math.PI / 180;
+        var dLng = (lng2 - lng1) * Math.PI / 180;
+        var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+            + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
+            * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+    }
+
+    function readableDistance(m) {
+        return m < 1000 ? Math.round(m) + ' 米' : (m / 1000).toFixed(1) + ' 公里';
     }
 
     // ---------------------------------------------------------------- 雷达图
@@ -118,6 +146,7 @@
         markers: [],
         circle: null,
         meMarker: null,
+        linkLine: null,
         tileLoaded: false
     };
 
@@ -220,9 +249,17 @@
         mapState.markers = [];
         if (mapState.circle) map.removeLayer(mapState.circle);
         if (mapState.meMarker) map.removeLayer(mapState.meMarker);
+        if (mapState.linkLine) map.removeLayer(mapState.linkLine);
 
-        // 我的位置
-        mapState.meMarker = L.marker([state.lat, state.lng], {
+        // 我的实际位置（绿点）。没定位过就退化到当前浏览中心，并在弹窗里说明
+        var hasMyLoc = state.myLat !== null && state.myLng !== null;
+        var meLat = hasMyLoc ? state.myLat : state.lat;
+        var meLng = hasMyLoc ? state.myLng : state.lng;
+        var meTitle = hasMyLoc
+            ? '我的实际位置' + (state.accuracy ? '（±' + state.accuracy + ' 米）' : '')
+            : '当前位置（未定位，显示为浏览中心）';
+
+        mapState.meMarker = L.marker([meLat, meLng], {
             icon: L.divIcon({
                 className: '',
                 html: '<span class="me-dot"></span>',
@@ -231,9 +268,21 @@
             }),
             zIndexOffset: 1000
         }).addTo(map).bindPopup(
-            '<div class="map-pop-name">我的位置</div>'
-            + '<div class="map-pop-meta">' + state.lat.toFixed(5) + ', ' + state.lng.toFixed(5) + '</div>'
+            '<div class="map-pop-name">' + meTitle + '</div>'
+            + '<div class="map-pop-meta">' + meLat.toFixed(5) + ', ' + meLng.toFixed(5) + '</div>'
         );
+
+        // 浏览中心和我的位置不重合时，画一条虚线把两者连起来，直观表达「我看的不是我脚下」
+        var offset = hasMyLoc
+            && (Math.abs(meLat - state.lat) > 1e-6 || Math.abs(meLng - state.lng) > 1e-6);
+        if (offset) {
+            mapState.linkLine = L.polyline([[meLat, meLng], [state.lat, state.lng]], {
+                color: '#16a34a',
+                weight: 1.5,
+                opacity: 0.55,
+                dashArray: '4 6'
+            }).addTo(map);
+        }
 
         // 5 公里范围圈
         mapState.circle = L.circle([state.lat, state.lng], {
@@ -276,13 +325,13 @@
             mapState.markers.push(marker);
         });
 
-        // 视野：有门店就框住「我 + 所有附近门店」，没有门店则退回固定缩放
+        // 视野：框住「浏览中心 + 我的位置 + 所有附近门店」，三者都要在画面里
         if (state.stores.length) {
-            var bounds = L.latLngBounds([[state.lat, state.lng]]);
+            var bounds = L.latLngBounds([[state.lat, state.lng], [meLat, meLng]]);
             state.stores.forEach(function (s) { bounds.extend([s.lat, s.lng]); });
             map.fitBounds(bounds.pad(0.2), { maxZoom: 15, animate: false });
         } else {
-            map.setView([state.lat, state.lng], 14, { animate: false });
+            map.setView([meLat, meLng], 14, { animate: false });
         }
         // 内容变化后尺寸可能又变了，再算一次
         map.invalidateSize();
@@ -418,10 +467,22 @@
                 + esc(s.name) + '</text>';
         });
 
-        // 圆心：我
-        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="7" fill="#0f766e" stroke="#fff" stroke-width="2.5"/>';
-        svg += '<text x="' + cx + '" y="' + (cy + 22) + '" font-size="10" fill="#0f766e"'
-            + ' text-anchor="middle" font-weight="600">我</text>';
+        // 圆心：搜索中心。若与我的实际位置不重合，再单独画一个绿点表示「我在哪」
+        var radarHasMy = state.myLat !== null
+            && (Math.abs(state.myLat - state.lat) > 1e-6 || Math.abs(state.myLng - state.lng) > 1e-6);
+        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="7" fill="#16a34a" stroke="#fff" stroke-width="2.5"/>';
+        svg += '<text x="' + cx + '" y="' + (cy + 22) + '" font-size="10" fill="#16a34a"'
+            + ' text-anchor="middle" font-weight="600">' + (radarHasMy ? '搜索中心' : '我') + '</text>';
+
+        if (radarHasMy) {
+            var mp = project(state.myLat, state.myLng);
+            if (Math.hypot(mp.x - cx, mp.y - cy) < R) {
+                svg += '<circle cx="' + mp.x.toFixed(1) + '" cy="' + mp.y.toFixed(1)
+                    + '" r="6" fill="#16a34a" stroke="#fff" stroke-width="2"/>';
+                svg += '<text x="' + (mp.x + 9).toFixed(1) + '" y="' + (mp.y + 3).toFixed(1)
+                    + '" font-size="9.5" fill="#16a34a" font-weight="600">我</text>';
+            }
+        }
 
         svg += '</svg>';
         $('radar').innerHTML = svg;
@@ -587,6 +648,9 @@
             btn.textContent = '◎ 我的位置';
             // 浏览器给的是 WGS-84，统一转成 GCJ-02 再参与距离计算与打点
             var gcj = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
+            state.myLat = gcj[0];
+            state.myLng = gcj[1];
+            // 定位后默认把浏览中心也拉回自己身上
             state.lat = gcj[0];
             state.lng = gcj[1];
             state.accuracy = Math.round(pos.coords.accuracy || 0);

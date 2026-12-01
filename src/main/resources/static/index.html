@@ -13,15 +13,15 @@
         <span class="logo">SC</span>
         <span>星际咖啡 · 附近领券</span>
     </div>
-    <div class="spacer"></div>
 
-    <div class="loc-bar" id="locBar">
-        <span class="dot"></span>
-        <input id="addrSearch" class="addr-input" placeholder="搜索门店或地址" autocomplete="off"
-               title="输入关键词搜索，如「大学城」「天河公园」「华强北」">
+    <div class="search-wrap" id="searchWrap">
+        <span class="search-icon"></span>
+        <input id="addrSearch" class="addr-input" placeholder="搜索地点，如「大学城南」「天河公园」"
+               autocomplete="off">
         <button class="loc-clear" id="locClear" title="清空">×</button>
         <div class="suggest-list" id="suggestList"></div>
     </div>
+
     <button class="btn-ghost" id="btnLocate" title="使用浏览器定位">◎ 我的位置</button>
     <a class="btn-ghost" href="/admin.html" style="text-decoration:none" title="进入运营后台">⚙ 运营后台</a>
 </header>
@@ -36,10 +36,10 @@
             <div id="radar" class="radar-fallback"></div>
         </div>
         <div class="radar-legend">
-            <span><i style="background:#0f766e"></i>我的位置</span>
-            <span><i style="background:#dc2626"></i>可领券的门店</span>
-            <span><i style="background:#9ca3af"></i>暂无券的门店</span>
-            <span style="color:var(--text-mute)">虚线为 5 公里范围</span>
+            <span><i style="background:#16a34a"></i>我的实际位置</span>
+            <span><i style="background:#dc2626"></i>可领券门店</span>
+            <span><i style="background:#9ca3af"></i>暂无可领券门店</span>
+            <span><i style="background:#0f766e;opacity:.55"></i>搜索中心 · 5 公里</span>
         </div>
     </section>
 
