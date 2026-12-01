@@ -129,6 +129,62 @@
 
     // ---------------------------------------------------------------- 雷达图
 
+    /**
+     * 内置地点库。
+     *
+     * 【为什么要自己存一份】精确到街道的地址搜索需要高德/腾讯的地理编码 API（要申请 Key），
+     * 而免费的 OpenStreetMap Nominatim 在当前网络下连不通（CONNECT 502）。
+     * 为了让「输入任意城市名都能定位过去」不依赖外部服务，把全国主要城市与广深地标的坐标内置一份。
+     * 坐标采用 GCJ-02，与高德瓦片同一坐标系，转换都不需要，直接可用。
+     */
+    var PLACES = [
+        { name: '北京', full: '北京市 · 天安门', lat: 39.9087, lng: 116.3975 },
+        { name: '天津', full: '天津市 · 意式风情区', lat: 39.1340, lng: 117.2010 },
+        { name: '石家庄', full: '石家庄市 · 北国商城', lat: 38.0420, lng: 114.5140 },
+        { name: '太原', full: '太原市 · 五一广场', lat: 37.8700, lng: 112.5490 },
+        { name: '呼和浩特', full: '呼和浩特市', lat: 40.8420, lng: 111.7490 },
+        { name: '沈阳', full: '沈阳市 · 中街', lat: 41.8050, lng: 123.4580 },
+        { name: '长春', full: '长春市 · 人民广场', lat: 43.8830, lng: 125.3230 },
+        { name: '哈尔滨', full: '哈尔滨市 · 中央大街', lat: 45.7740, lng: 126.6170 },
+        { name: '上海', full: '上海市 · 人民广场', lat: 31.2304, lng: 121.4737 },
+        { name: '南京', full: '南京市 · 新街口', lat: 32.0422, lng: 118.7842 },
+        { name: '杭州', full: '杭州市 · 西湖', lat: 30.2459, lng: 120.1487 },
+        { name: '苏州', full: '苏州市 · 观前街', lat: 31.3044, lng: 120.6199 },
+        { name: '合肥', full: '合肥市 · 天鹅湖', lat: 31.8200, lng: 117.2270 },
+        { name: '福州', full: '福州市 · 三坊七巷', lat: 26.0740, lng: 119.2960 },
+        { name: '厦门', full: '厦门市 · 中山路', lat: 24.4790, lng: 118.0890 },
+        { name: '南昌', full: '南昌市 · 八一广场', lat: 28.6820, lng: 115.8930 },
+        { name: '济南', full: '济南市 · 泉城广场', lat: 36.6660, lng: 117.0210 },
+        { name: '青岛', full: '青岛市 · 五四广场', lat: 36.0670, lng: 120.3840 },
+        { name: '郑州', full: '郑州市 · 二七广场', lat: 34.7570, lng: 113.6650 },
+        { name: '武汉', full: '武汉市 · 黄鹤楼', lat: 30.5449, lng: 114.3025 },
+        { name: '长沙', full: '长沙市 · 五一广场', lat: 28.1960, lng: 112.9770 },
+        { name: '广州', full: '广州市 · 珠江新城', lat: 23.1189, lng: 113.3232 },
+        { name: '深圳', full: '深圳市 · 市民中心', lat: 22.5431, lng: 114.0645 },
+        { name: '南宁', full: '南宁市 · 朝阳广场', lat: 22.8170, lng: 108.3200 },
+        { name: '海口', full: '海口市 · 骑楼老街', lat: 20.0450, lng: 110.3420 },
+        { name: '重庆', full: '重庆市 · 解放碑', lat: 29.5585, lng: 106.5770 },
+        { name: '成都', full: '成都市 · 天府广场', lat: 30.6572, lng: 104.0665 },
+        { name: '贵阳', full: '贵阳市 · 喷水池', lat: 26.5800, lng: 106.6300 },
+        { name: '昆明', full: '昆明市 · 南屏街', lat: 25.0390, lng: 102.7100 },
+        { name: '拉萨', full: '拉萨市 · 布达拉宫', lat: 29.6570, lng: 91.1170 },
+        { name: '西安', full: '西安市 · 钟楼', lat: 34.2610, lng: 108.9450 },
+        { name: '兰州', full: '兰州市 · 东方红广场', lat: 36.0610, lng: 103.8270 },
+        { name: '西宁', full: '西宁市', lat: 36.6170, lng: 101.7780 },
+        { name: '银川', full: '银川市', lat: 38.4870, lng: 106.2310 },
+        { name: '乌鲁木齐', full: '乌鲁木齐市 · 大巴扎', lat: 43.7928, lng: 87.6177 },
+        { name: '香港', full: '香港 · 中环', lat: 22.2820, lng: 114.1580 },
+        { name: '澳门', full: '澳门 · 议事亭前地', lat: 22.1970, lng: 113.5390 },
+        { name: '台北', full: '台北 · 101', lat: 25.0340, lng: 121.5650 },
+        { name: '大学城南', full: '广州 · 大学城南地铁站', lat: 23.0470, lng: 113.3970 },
+        { name: '广州南站', full: '广州 · 广州南站', lat: 22.9890, lng: 113.2640 },
+        { name: '白云机场', full: '广州 · 白云国际机场', lat: 23.3920, lng: 113.3090 },
+        { name: '广州塔', full: '广州 · 小蛮腰', lat: 23.1066, lng: 113.3245 },
+        { name: '北京路', full: '广州 · 北京路步行街', lat: 23.1250, lng: 113.2640 },
+        { name: '深圳北站', full: '深圳 · 深圳北站', lat: 22.6100, lng: 114.0290 },
+        { name: '世界之窗', full: '深圳 · 世界之窗', lat: 22.5390, lng: 113.9740 }
+    ];
+
     // ---------------------------------------------------------------- 地图
 
     /**
@@ -331,7 +387,10 @@
             state.stores.forEach(function (s) { bounds.extend([s.lat, s.lng]); });
             map.fitBounds(bounds.pad(0.2), { maxZoom: 15, animate: false });
         } else {
-            map.setView([meLat, meLng], 14, { animate: false });
+            // 没有门店时必须以「浏览中心」为准。
+            // 这里曾经写成 meLat/meLng，导致搜「北京」这种没有门店的地方时，
+            // 地图又被拉回到我的真实位置，看起来像「搜索没生效」。
+            map.setView([state.lat, state.lng], 13, { animate: false });
         }
         // 内容变化后尺寸可能又变了，再算一次
         map.invalidateSize();
@@ -694,20 +753,33 @@
             list.classList.remove('show');
         }
 
-        function renderSuggest(stores, keyword) {
-            if (!stores.length) {
-                list.innerHTML = '<div class="suggest-empty">没有匹配「' + esc(keyword) + '」的门店'
-                    + '<br>试试：大学城、天河公园、珠江新城、华强北</div>';
-                list.classList.add('show');
-                return;
-            }
-            list.innerHTML = stores.map(function (s) {
-                return '<div class="suggest-item" data-lat="' + s.lat + '" data-lng="' + s.lng
-                    + '" data-name="' + esc(s.name) + '">'
+        function renderSuggest(stores, places, keyword) {
+            var html = '';
+
+            // 门店优先：它们身上挂着券，是用户最可能想去的
+            stores.forEach(function (s) {
+                html += '<div class="suggest-item" data-type="store" data-lat="' + s.lat
+                    + '" data-lng="' + s.lng + '" data-name="' + esc(s.name) + '">'
                     + '<div class="s-name">' + esc(s.name) + '<span class="s-tag">门店</span></div>'
                     + '<div class="s-addr">' + esc(s.address) + '</div>'
                     + '</div>';
-            }).join('');
+            });
+
+            // 地点次之：能定位过去，但未必有门店（比如搜「北京」）
+            places.forEach(function (p) {
+                html += '<div class="suggest-item" data-type="place" data-lat="' + p.lat
+                    + '" data-lng="' + p.lng + '" data-name="' + esc(p.name) + '">'
+                    + '<div class="s-name">' + esc(p.name)
+                    + '<span class="s-tag place">地点</span></div>'
+                    + '<div class="s-addr">' + esc(p.full) + '</div>'
+                    + '</div>';
+            });
+
+            if (!html) {
+                html = '<div class="suggest-empty">没有匹配「' + esc(keyword) + '」的结果'
+                    + '<br>试试：北京、上海、大学城南、天河公园</div>';
+            }
+            list.innerHTML = html;
             list.classList.add('show');
         }
 
@@ -721,9 +793,14 @@
             }
             // 300ms 防抖：连续输入时只发最后一次请求，避免每敲一个字打一次接口
             searchTimer = setTimeout(function () {
+                // 本地地点库同步匹配（瞬时），门店库走接口
+                var places = PLACES.filter(function (p) {
+                    return p.name.indexOf(kw) >= 0 || p.full.indexOf(kw) >= 0;
+                }).slice(0, 6);
+
                 api('/api/stores/search?keyword=' + encodeURIComponent(kw))
-                    .then(function (stores) { renderSuggest(stores, kw); })
-                    .catch(function () { hideList(); });
+                    .then(function (stores) { renderSuggest(stores, places, kw); })
+                    .catch(function () { renderSuggest([], places, kw); });
             }, 300);
         });
 
@@ -739,11 +816,19 @@
             state.lat = parseFloat(item.getAttribute('data-lat'));
             state.lng = parseFloat(item.getAttribute('data-lng'));
             state.locationName = item.getAttribute('data-name');
-            state.accuracy = null;
             input.value = state.locationName;
             input.blur();
             hideList();
             refresh();
+
+            // 地点（城市级）未必有门店，给一句提示，避免用户以为「点了没反应」
+            if (item.getAttribute('data-type') === 'place') {
+                setTimeout(function () {
+                    if (state.stores.length === 0) {
+                        toast('已定位到「' + state.locationName + '」，该区域暂无门店', 'error');
+                    }
+                }, 800);
+            }
         });
 
         // 失焦延迟隐藏：否则点击建议项时列表先消失，click 事件永远不触发

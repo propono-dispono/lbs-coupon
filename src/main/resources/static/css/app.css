@@ -753,13 +753,26 @@ button {
     display: flex;
     align-items: center;
     gap: 9px;
-    width: 360px;
-    max-width: 40vw;
+    width: 380px;
+    /* 关键：不允许被压缩，否则窗口一窄搜索框就被挤成一条缝 */
+    flex: 0 0 380px;
     background: rgba(255, 255, 255, .16);
     border: 1px solid rgba(255, 255, 255, .22);
     border-radius: 999px;
     padding: 8px 15px;
     transition: background .18s, border-color .18s;
+}
+
+@media (max-width: 1100px) {
+    .topbar {
+        row-gap: 10px;
+    }
+
+    .search-wrap {
+        order: 3;
+        flex: 1 1 100%;
+        width: auto;
+    }
 }
 
 .search-wrap:focus-within {
@@ -893,4 +906,10 @@ button {
     font-size: 11px;
     color: var(--text-mute);
     margin-left: 6px;
+}
+
+/* 「地点」类型的建议项，与「门店」用不同颜色区分 */
+.suggest-item .s-tag.place {
+    background: rgba(217, 119, 6, .12);
+    color: var(--amber);
 }
