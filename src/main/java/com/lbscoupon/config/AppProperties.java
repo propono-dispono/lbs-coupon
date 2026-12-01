@@ -18,6 +18,12 @@ public class AppProperties {
     /** 管理端令牌，请求头 X-Admin-Token 必须与之相等 */
     private String adminToken = "dev-admin-token-change-me";
 
+    /** 管理端登录账号 */
+    private String adminUsername = "admin";
+
+    /** 管理端登录密码。演示环境写在配置里，生产应改为环境变量注入 */
+    private String adminPassword = "123456";
+
     /** 默认检索半径（公里） */
     private int defaultRadiusKm = 5;
 

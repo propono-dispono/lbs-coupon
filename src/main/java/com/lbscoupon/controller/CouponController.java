@@ -81,6 +81,17 @@ public class CouponController {
     }
 
     /**
+     * 按关键词搜索门店，供地址搜索框的下拉建议使用。
+     *
+     * <p>示例：{@code GET /api/stores/search?keyword=大学城}</p>
+     */
+    @GetMapping("/stores/search")
+    public Result<List<com.lbscoupon.dto.response.StoreDistanceVO>> searchStores(
+            @RequestParam String keyword) {
+        return Result.ok(storeService.search(keyword));
+    }
+
+    /**
      * 经纬度边界校验。
      *
      * <p>【为什么要在 Controller 层挡一次】不挡的话 lat=999 会被当成合法值传进包围盒计算，

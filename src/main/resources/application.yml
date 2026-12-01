@@ -59,6 +59,9 @@ mybatis-plus:
 app:
   # 管理端令牌：请求头 X-Admin-Token 必须与之相等
   admin-token: ${ADMIN_TOKEN:dev-admin-token-change-me}
+  # 管理端登录账号密码（演示环境写默认值，生产用环境变量覆盖）
+  admin-username: ${ADMIN_USERNAME:admin}
+  admin-password: ${ADMIN_PASSWORD:123456}
   # 默认与最大检索半径（公里）
   default-radius-km: ${DEFAULT_RADIUS_KM:5}
   max-radius-km: ${MAX_RADIUS_KM:20}

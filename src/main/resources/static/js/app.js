@@ -15,6 +15,8 @@
         lat: 23.1245,
         lng: 113.3615,
         locationName: '棠下村',
+        /** 浏览器定位的精度（米）。null 表示当前位置是搜索选中的门店，不是真实定位 */
+        accuracy: null,
         coupons: [],
         stores: [],
         activeCoupon: null
@@ -76,7 +78,7 @@
             state.coupons = results[0].items;
             state.stores = results[1];
             renderStats();
-            renderRadar();
+            renderMapOrRadar();
             renderList();
         }).catch(function (err) {
             renderError(err.message);
@@ -86,22 +88,268 @@
     function renderStats() {
         $('statStores').textContent = state.stores.length;
         $('statCoupons').textContent = state.coupons.length;
-        $('coordText').textContent = state.lat.toFixed(4) + ', ' + state.lng.toFixed(4);
+
+        var coord = state.lat.toFixed(5) + ', ' + state.lng.toFixed(5);
+        if (state.accuracy) {
+            coord += ' · 精度 ±' + state.accuracy + ' 米';
+        }
+        $('coordText').textContent = coord;
+
         $('radarSub').textContent = '以「' + state.locationName + '」为圆心，半径 '
             + RADIUS_KM + ' 公里';
     }
 
     // ---------------------------------------------------------------- 雷达图
 
+    // ---------------------------------------------------------------- 地图
+
+    /**
+     * 地图采用「渐进增强」：页面先用自绘雷达图渲染（立刻有内容），
+     * 同时在后台异步加载 Leaflet + 高德瓦片；加载成功再切换成真实地图，
+     * 失败（企业内网很常见）就什么都不做，雷达图继续用。
+     *
+     * 【为什么这么做】直接把地图写死在 HTML 里，一旦瓦片被墙，整块区域就是空白，
+     * 面试现场会出现「左边全白、右边有券」的诡异画面。渐进增强保证任何网络下都有东西可看。
+     */
+    var LEAFLET_VER = '1.9.4';
+    var mapState = {
+        ready: false,
+        map: null,
+        markers: [],
+        circle: null,
+        meMarker: null,
+        tileLoaded: false
+    };
+
+    /** 动态加载 Leaflet 的 CSS 与 JS，6 秒超时就认定不可用 */
+    function loadLeaflet(done) {
+        if (window.L) {
+            done(true);
+            return;
+        }
+        var pending = 2;
+        var settled = false;
+        var timer = setTimeout(function () {
+            if (!settled) {
+                settled = true;
+                done(false);
+            }
+        }, 6000);
+
+        function finish() {
+            if (settled) return;
+            if (--pending === 0) {
+                settled = true;
+                clearTimeout(timer);
+                done(!!window.L);
+            }
+        }
+
+        function abort() {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            done(false);
+        }
+
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://unpkg.com/leaflet@' + LEAFLET_VER + '/dist/leaflet.css';
+        link.onload = finish;
+        link.onerror = abort;
+        document.head.appendChild(link);
+
+        var js = document.createElement('script');
+        js.src = 'https://unpkg.com/leaflet@' + LEAFLET_VER + '/dist/leaflet.js';
+        js.async = true;
+        js.onload = finish;
+        js.onerror = abort;
+        document.head.appendChild(js);
+    }
+
+    /**
+     * 初始化地图容器。
+     *
+     * 【坐标系】高德瓦片本身是按 GCJ-02 渲染的，所以只要传入的经纬度也是 GCJ-02，
+     * 点位就会和底图对齐，不需要额外纠偏。本项目的门店数据统一按 GCJ-02 录入，
+     * 而浏览器定位返回的是 WGS-84，所以在 locate() 里做了一次 WGS-84 → GCJ-02 转换。
+     */
+    function initMap() {
+        var el = $('map');
+        mapState.map = window.L.map(el, {
+            zoomControl: true,
+            attributionControl: false,
+            scrollWheelZoom: true
+        }).setView([state.lat, state.lng], 14);
+
+        var tiles = window.L.tileLayer(
+            'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+            { subdomains: ['1', '2', '3', '4'], maxZoom: 18, minZoom: 3 }
+        ).addTo(mapState.map);
+
+        tiles.on('tileload', function () {
+            mapState.tileLoaded = true;
+        });
+
+        // 容器可能在布局完成前就初始化了，下一帧强制重算一次尺寸
+        setTimeout(function () {
+            if (mapState.map) mapState.map.invalidateSize();
+        }, 120);
+
+        // 3 秒内一张瓦片都没加载出来（被墙 / 内网 / 域名不通），退回雷达图
+        setTimeout(function () {
+            if (!mapState.tileLoaded) {
+                $('mapWrap').classList.remove('has-map');
+                mapState.ready = false;
+                renderRadar();
+            }
+        }, 3200);
+
+        // 撤掉雷达图覆盖层，露出地图
+        $('mapWrap').classList.add('has-map');
+        mapState.ready = true;
+    }
+
+    /** 按当前坐标与券数据刷新地图上的标记、5 公里圈与视野 */
+    function updateMap() {
+        var L = window.L;
+        var map = mapState.map;
+        if (!map) return;
+
+        mapState.markers.forEach(function (m) { map.removeLayer(m); });
+        mapState.markers = [];
+        if (mapState.circle) map.removeLayer(mapState.circle);
+        if (mapState.meMarker) map.removeLayer(mapState.meMarker);
+
+        // 我的位置
+        mapState.meMarker = L.marker([state.lat, state.lng], {
+            icon: L.divIcon({
+                className: '',
+                html: '<span class="me-dot"></span>',
+                iconSize: [18, 18],
+                iconAnchor: [9, 9]
+            }),
+            zIndexOffset: 1000
+        }).addTo(map).bindPopup(
+            '<div class="map-pop-name">我的位置</div>'
+            + '<div class="map-pop-meta">' + state.lat.toFixed(5) + ', ' + state.lng.toFixed(5) + '</div>'
+        );
+
+        // 5 公里范围圈
+        mapState.circle = L.circle([state.lat, state.lng], {
+            radius: RADIUS_KM * 1000,
+            color: '#0f766e',
+            weight: 2,
+            opacity: 0.75,
+            fillColor: '#0f766e',
+            fillOpacity: 0.045,
+            dashArray: '8 8'
+        }).addTo(map);
+
+        // 每家门店在「我附近」有几张可领券
+        var couponCount = {};
+        state.coupons.forEach(function (c) {
+            (c.availableStores || []).forEach(function (s) {
+                couponCount[s.id] = (couponCount[s.id] || 0) + 1;
+            });
+        });
+
+        state.stores.forEach(function (s) {
+            var n = couponCount[s.id] || 0;
+            var marker = L.marker([s.lat, s.lng], {
+                icon: L.divIcon({
+                    className: '',
+                    html: '<span class="map-dot' + (n > 0 ? ' active' : '') + '"></span>',
+                    iconSize: [16, 16],
+                    iconAnchor: [8, 8]
+                })
+            }).addTo(map);
+
+            marker.bindPopup(
+                '<div class="map-pop-name">' + esc(s.name) + '</div>'
+                + '<div class="map-pop-meta">' + esc(s.address) + '</div>'
+                + '<div class="map-pop-meta" style="margin-top:4px">距你 ' + esc(s.distanceText) + '</div>'
+                + (n > 0
+                    ? '<span class="map-pop-badge">' + n + ' 张券可领</span>'
+                    : '<span class="map-pop-badge none">暂无可用券</span>')
+            );
+            mapState.markers.push(marker);
+        });
+
+        // 视野：有门店就框住「我 + 所有附近门店」，没有门店则退回固定缩放
+        if (state.stores.length) {
+            var bounds = L.latLngBounds([[state.lat, state.lng]]);
+            state.stores.forEach(function (s) { bounds.extend([s.lat, s.lng]); });
+            map.fitBounds(bounds.pad(0.2), { maxZoom: 15, animate: false });
+        } else {
+            map.setView([state.lat, state.lng], 14, { animate: false });
+        }
+        // 内容变化后尺寸可能又变了，再算一次
+        map.invalidateSize();
+    }
+
+    /** 统一入口：能画地图就画地图，否则退回雷达图 */
+    function renderMapOrRadar() {
+        if (mapState.ready) {
+            updateMap();
+        } else {
+            renderRadar();
+        }
+    }
+
+    /**
+     * WGS-84 → GCJ-02（火星坐标）转换。
+     *
+     * 【为什么需要】浏览器 Geolocation 返回国际标准 WGS-84，而国内地图服务（高德/腾讯/百度）
+     * 以及本项目的门店数据都在 GCJ-02 体系下，两者在国内相差 300~500 米。
+     * 不转换的话，用户定位到自己楼下，地图上的「我」却标到隔壁街区。
+     *
+     * 这段是公开的标准算法（各地图 SDK 内部同款），在国内范围之外原样返回。
+     */
+    function wgs84ToGcj02(lat, lng) {
+        var a = 6378245.0;
+        var ee = 0.00669342162296594323;
+        if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) {
+            return [lat, lng];
+        }
+
+        function transformLat(x, y) {
+            var ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+            ret += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
+            ret += (20.0 * Math.sin(y * Math.PI) + 40.0 * Math.sin(y / 3.0 * Math.PI)) * 2.0 / 3.0;
+            ret += (160.0 * Math.sin(y / 12.0 * Math.PI) + 320 * Math.sin(y * Math.PI / 30.0)) * 2.0 / 3.0;
+            return ret;
+        }
+
+        function transformLng(x, y) {
+            var ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+            ret += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
+            ret += (20.0 * Math.sin(x * Math.PI) + 40.0 * Math.sin(x / 3.0 * Math.PI)) * 2.0 / 3.0;
+            ret += (150.0 * Math.sin(x / 12.0 * Math.PI) + 300.0 * Math.sin(x / 30.0 * Math.PI)) * 2.0 / 3.0;
+            return ret;
+        }
+
+        var dLat = transformLat(lng - 105.0, lat - 35.0);
+        var dLng = transformLng(lng - 105.0, lat - 35.0);
+        var radLat = lat / 180.0 * Math.PI;
+        var magic = Math.sin(radLat);
+        magic = 1 - ee * magic * magic;
+        var sqrtMagic = Math.sqrt(magic);
+        dLat = (dLat * 180.0) / ((a * (1 - ee)) / (magic * sqrtMagic) * Math.PI);
+        dLng = (dLng * 180.0) / (a / sqrtMagic * Math.cos(radLat) * Math.PI);
+        return [lat + dLat, lng + dLng];
+    }
+
     /**
      * 用 SVG 画一个极坐标雷达：中心是我，同心圆是距离刻度，点是门店。
      *
-     * 【为什么不用地图】地图依赖在线瓦片，内网或被墙时整块区域就是白的，
-     * 而这张图要说明的其实是「距离关系」，不是「街道长什么样」。
-     * 自绘 SVG 零依赖、永远能画出来，反而更直观。
+     * 这是地图加载失败时的兜底视图。它不依赖任何外部资源，
+     * 只说明「距离关系」，不追求「街道真实」，因此在任何网络环境下都能画出来。
      */
     function renderRadar() {
-        var size = 340;
+        var wrap = $('mapWrap');
+        var size = Math.min(wrap.clientWidth || 440, wrap.clientHeight || 420);
+        size = Math.max(300, size - 16);
         var cx = size / 2;
         var cy = size / 2;
         var R = size / 2 - 34;
@@ -337,35 +585,125 @@
         navigator.geolocation.getCurrentPosition(function (pos) {
             btn.disabled = false;
             btn.textContent = '◎ 我的位置';
-            state.lat = pos.coords.latitude;
-            state.lng = pos.coords.longitude;
-            state.locationName = '我的当前位置';
+            // 浏览器给的是 WGS-84，统一转成 GCJ-02 再参与距离计算与打点
+            var gcj = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
+            state.lat = gcj[0];
+            state.lng = gcj[1];
+            state.accuracy = Math.round(pos.coords.accuracy || 0);
+            state.locationName = '我的位置';
+            $('addrSearch').value = '我的位置';
             refresh();
             setTimeout(function () {
                 if (state.stores.length === 0) {
-                    toast('当前位置 5 公里内没有门店，可切换到「棠下村」看演示数据', 'error');
+                    toast('你附近 5 公里没有门店，试试搜索「大学城」「天河公园」', 'error');
+                } else {
+                    // 报出最近门店与距离，用户一眼就能判断定位准不准
+                    var nearest = state.stores[0];
+                    toast('已定位（±' + state.accuracy + ' 米），最近门店：'
+                        + nearest.name + ' ' + nearest.distanceText, 'success');
                 }
             }, 900);
         }, function (err) {
             btn.disabled = false;
             btn.textContent = '◎ 我的位置';
             toast('定位失败（' + (err.message || '已拒绝授权') + '），继续使用演示地点', 'error');
-        }, { timeout: 8000, maximumAge: 60000 });
+        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+    }
+
+    // ---------------------------------------------------------------- 地址搜索
+
+    var searchTimer = null;
+
+    /**
+     * 地址搜索框：输入关键词 → 后端模糊匹配门店 → 下拉建议 → 选中即切换到该门店位置。
+     *
+     * 【为什么不用下拉预设】预设只能覆盖几个写死的点，用户想去哪就去哪。
+     * 搜索走的是真实门店库（65 家），输入「大学城」「天河」「华强北」都能命中，
+     * 选中后等于把「我的位置」挪到那家门店，后续 5 公里匹配完全一样。
+     */
+    function bindSearch() {
+        var input = $('addrSearch');
+        var list = $('suggestList');
+        var clearBtn = $('locClear');
+
+        function hideList() {
+            list.classList.remove('show');
+        }
+
+        function renderSuggest(stores, keyword) {
+            if (!stores.length) {
+                list.innerHTML = '<div class="suggest-empty">没有匹配「' + esc(keyword) + '」的门店'
+                    + '<br>试试：大学城、天河公园、珠江新城、华强北</div>';
+                list.classList.add('show');
+                return;
+            }
+            list.innerHTML = stores.map(function (s) {
+                return '<div class="suggest-item" data-lat="' + s.lat + '" data-lng="' + s.lng
+                    + '" data-name="' + esc(s.name) + '">'
+                    + '<div class="s-name">' + esc(s.name) + '<span class="s-tag">门店</span></div>'
+                    + '<div class="s-addr">' + esc(s.address) + '</div>'
+                    + '</div>';
+            }).join('');
+            list.classList.add('show');
+        }
+
+        input.addEventListener('input', function () {
+            var kw = input.value.trim();
+            clearBtn.classList.toggle('show', kw.length > 0);
+            clearTimeout(searchTimer);
+            if (!kw) {
+                hideList();
+                return;
+            }
+            // 300ms 防抖：连续输入时只发最后一次请求，避免每敲一个字打一次接口
+            searchTimer = setTimeout(function () {
+                api('/api/stores/search?keyword=' + encodeURIComponent(kw))
+                    .then(function (stores) { renderSuggest(stores, kw); })
+                    .catch(function () { hideList(); });
+            }, 300);
+        });
+
+        input.addEventListener('focus', function () {
+            if (input.value.trim() && list.innerHTML) {
+                list.classList.add('show');
+            }
+        });
+
+        list.addEventListener('click', function (e) {
+            var item = e.target.closest('.suggest-item');
+            if (!item) return;
+            state.lat = parseFloat(item.getAttribute('data-lat'));
+            state.lng = parseFloat(item.getAttribute('data-lng'));
+            state.locationName = item.getAttribute('data-name');
+            state.accuracy = null;
+            input.value = state.locationName;
+            input.blur();
+            hideList();
+            refresh();
+        });
+
+        // 失焦延迟隐藏：否则点击建议项时列表先消失，click 事件永远不触发
+        input.addEventListener('blur', function () {
+            setTimeout(hideList, 200);
+        });
+
+        clearBtn.addEventListener('click', function () {
+            input.value = '';
+            clearBtn.classList.remove('show');
+            hideList();
+            input.focus();
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') hideList();
+        });
     }
 
     // ---------------------------------------------------------------- 事件绑定
 
     function bindEvents() {
         $('btnLocate').addEventListener('click', locate);
-
-        $('presetSelect').addEventListener('change', function (e) {
-            var parts = e.target.value.split(',');
-            state.lat = parseFloat(parts[0]);
-            state.lng = parseFloat(parts[1]);
-            state.locationName = e.target.options[e.target.selectedIndex].text
-                .replace(/（.*）/, '');
-            refresh();
-        });
+        bindSearch();
 
         // 列表用事件委托：卡片是动态渲染的，逐个绑事件会在每次刷新后丢失
         $('couponList').addEventListener('click', function (e) {
@@ -397,10 +735,35 @@
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') closeModal();
         });
+
+        // 窗口尺寸变化时地图必须重算，否则瓦片会只画一部分
+        window.addEventListener('resize', function () {
+            if (mapState.map) {
+                mapState.map.invalidateSize();
+            }
+        });
     }
 
     // ---------------------------------------------------------------- 启动
 
     bindEvents();
     refresh();
+
+    // 地图是渐进增强：先让雷达图渲染出来，再后台尝试加载 Leaflet 接管左侧视图
+    loadLeaflet(function (ok) {
+        if (!ok) {
+            return; // 保持雷达图
+        }
+        try {
+            initMap();
+            if (state.stores.length) {
+                updateMap();
+            }
+        } catch (e) {
+            mapState.ready = false;
+            $('mapWrap').classList.remove('has-map');
+            $('mapWrap').classList.add('no-map');
+            renderRadar();
+        }
+    });
 })();

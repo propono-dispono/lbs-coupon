@@ -133,10 +133,10 @@ button {
 /* ---------- 主体布局 ---------- */
 .layout {
     display: grid;
-    grid-template-columns: 400px 1fr;
+    grid-template-columns: 480px 1fr;
     gap: 20px;
     padding: 20px 24px 40px;
-    max-width: 1440px;
+    max-width: 1520px;
     margin: 0 auto;
     align-items: start;
 }
@@ -572,4 +572,278 @@ button {
 
 .toast.success {
     background: #059669;
+}
+
+/* ==========================================================
+   地图区域
+   优先用 Leaflet + 高德瓦片渲染真实地图；如果 CDN 加载失败
+   （企业内网很常见），自动退回自绘 SVG 雷达图，保证不白屏。
+   ========================================================== */
+
+.map-wrap {
+    position: relative;
+    height: 430px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #eef2f5;
+    border: 1px solid var(--border);
+}
+
+/*
+ * 【关键】地图容器不能用 display:none 来隐藏。
+ * Leaflet 在 L.map() 那一刻读取容器尺寸，如果此时是 display:none 就拿到 0×0，
+ * 于是只按 0×0 渲染出左上角一两块瓦片，其余全是灰底 —— 这就是之前那个 bug。
+ * 正确做法：地图常驻底层、始终有尺寸；雷达图改成绝对定位的覆盖层盖在上面，
+ * 地图就绪后把覆盖层撤掉。
+ */
+#map {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+}
+
+.radar-fallback {
+    position: absolute;
+    inset: 0;
+    z-index: 400;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+}
+
+/* 地图还没就绪时，用雷达图盖住它 */
+.map-wrap:not(.has-map) .radar-fallback {
+    display: flex;
+}
+
+/* ---------- 地图标记（Leaflet divIcon 自定义内容）---------- */
+
+.map-dot {
+    display: block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #9ca3af;
+    border: 2.5px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+}
+
+.map-dot.active {
+    background: #dc2626;
+    width: 16px;
+    height: 16px;
+    animation: dotPulse 2s infinite;
+}
+
+/* 有券门店的呼吸光环，用 box-shadow 扩散实现，不依赖图片 */
+@keyframes dotPulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(220, 38, 38, .55);
+    }
+    70% {
+        box-shadow: 0 0 0 14px rgba(220, 38, 38, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+    }
+}
+
+/* 我自己的位置：蓝色脉冲点 */
+.me-dot {
+    display: block;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #0f766e;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 0 rgba(15, 118, 110, .6);
+    animation: mePulse 2s infinite;
+}
+
+@keyframes mePulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(15, 118, 110, .55);
+    }
+    70% {
+        box-shadow: 0 0 0 16px rgba(15, 118, 110, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(15, 118, 110, 0);
+    }
+}
+
+/* 门店弹出的信息卡片 */
+.leaflet-popup-content-wrapper {
+    border-radius: 10px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .14);
+    padding: 2px;
+}
+
+.leaflet-popup-content {
+    margin: 12px 14px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.map-pop-name {
+    font-weight: 600;
+    font-size: 14px;
+    color: #1f2937;
+    margin-bottom: 3px;
+}
+
+.map-pop-meta {
+    color: #6b7280;
+    font-size: 12px;
+}
+
+.map-pop-badge {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 1px 8px;
+    border-radius: 5px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 11.5px;
+}
+
+.map-pop-badge.none {
+    background: #f3f4f6;
+    color: #6b7280;
+}
+
+/* 地图右下角的「重置视野」按钮 */
+.map-reset {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 500;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    color: var(--text-sub);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .1);
+    cursor: pointer;
+}
+
+.map-reset:hover {
+    color: var(--brand);
+    border-color: var(--brand-light);
+}
+
+/* ==========================================================
+   地址搜索框（替代原来的下拉框）
+   ========================================================== */
+
+.loc-bar {
+    position: relative;
+}
+
+.addr-input {
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    width: 210px;
+    padding: 0;
+}
+
+.addr-input::placeholder {
+    color: rgba(255, 255, 255, .62);
+}
+
+.loc-clear {
+    color: rgba(255, 255, 255, .65);
+    font-size: 15px;
+    line-height: 1;
+    padding: 0 4px;
+    display: none;
+}
+
+.loc-clear.show {
+    display: block;
+}
+
+.loc-clear:hover {
+    color: #fff;
+}
+
+.suggest-list {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: -12px;
+    width: 340px;
+    max-height: 330px;
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 14px 40px rgba(15, 23, 42, .22);
+    padding: 6px;
+    z-index: 900;
+    display: none;
+    text-align: left;
+}
+
+.suggest-list.show {
+    display: block;
+}
+
+.suggest-item {
+    padding: 9px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background .12s;
+}
+
+.suggest-item:hover,
+.suggest-item.active {
+    background: #f1f5f9;
+}
+
+.suggest-item .s-name {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.suggest-item .s-addr {
+    font-size: 11.5px;
+    color: var(--text-mute);
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.suggest-item .s-tag {
+    font-size: 10.5px;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: rgba(15, 118, 110, .1);
+    color: var(--brand);
+    font-weight: 400;
+}
+
+.suggest-empty {
+    padding: 16px;
+    text-align: center;
+    color: var(--text-mute);
+    font-size: 12.5px;
+    line-height: 1.7;
+}
+
+/* 「我的位置」旁边的定位精度提示 */
+.accuracy-tip {
+    font-size: 11px;
+    color: var(--text-mute);
+    margin-left: 6px;
 }

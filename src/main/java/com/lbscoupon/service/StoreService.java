@@ -1,5 +1,6 @@
 package com.lbscoupon.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lbscoupon.common.GeoUtils;
 import com.lbscoupon.config.AppProperties;
 import com.lbscoupon.domain.entity.Store;
@@ -72,6 +73,36 @@ public class StoreService {
             return appProperties.getDefaultRadiusKm();
         }
         return Math.min(radiusKm, appProperties.getMaxRadiusKm());
+    }
+
+    /**
+     * 按关键词搜索门店（名称 / 地址 / 城市任一命中）。
+     *
+     * <p>【为什么不用地图厂商的 POI 搜索】接入高德/腾讯的输入提示 API 需要申请 Key，
+     * 而这份作业的定位场景是「找到一家有券的门店」，门店数据本来就在我们自己的库里。
+     * 直接在本地做模糊匹配零依赖、零延迟，也不会因为 Key 失效或配额用尽而演示失败。</p>
+     *
+     * <p>示例：关键词「大学城」→ 命中「广工大学城店」「大学城北店」「大学城南店」；
+     * 关键词「天河」→ 命中所有地址含「天河区」的门店。</p>
+     */
+    public List<StoreDistanceVO> search(String keyword) {
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return List.of();
+        }
+        String kw = keyword.trim();
+        // like 走 MyBatis 的预编译参数，不存在拼接注入
+        List<Store> matched = storeMapper.selectList(new LambdaQueryWrapper<Store>()
+                .eq(Store::getStatus, 1)
+                .and(w -> w.like(Store::getName, kw)
+                        .or().like(Store::getAddress, kw)
+                        .or().like(Store::getCity, kw))
+                .orderByAsc(Store::getId)
+                .last("LIMIT 20"));
+
+        return matched.stream()
+                .map(s -> new StoreDistanceVO(s.getId(), s.getName(), s.getAddress(),
+                        s.getLat(), s.getLng(), null, null))
+                .toList();
     }
 
     /**

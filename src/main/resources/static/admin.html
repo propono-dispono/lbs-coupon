@@ -9,6 +9,29 @@
 </head>
 <body>
 
+<!-- 登录门：未登录时盖住整个后台，账号密码已预填，直接点登录即可 -->
+<div class="login-mask" id="loginMask">
+    <div class="login-card">
+        <div class="login-brand">
+            <div class="login-logo">SC</div>
+            <h1>星际咖啡 · 运营后台</h1>
+            <p>LBS 附近发券系统</p>
+        </div>
+        <form id="loginForm" autocomplete="on">
+            <div class="field">
+                <label for="loginUser">账号</label>
+                <input id="loginUser" name="username" value="admin" autocomplete="username">
+            </div>
+            <div class="field">
+                <label for="loginPass">密码</label>
+                <input id="loginPass" name="password" type="password" value="123456" autocomplete="current-password">
+            </div>
+            <button type="submit" class="btn btn-primary login-btn" id="loginBtn">登 录</button>
+            <p class="login-hint">演示账号已预填，直接点击登录即可</p>
+        </form>
+    </div>
+</div>
+
 <header class="topbar">
     <div class="brand-mark">
         <span class="logo">SC</span>

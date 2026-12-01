@@ -20,7 +20,8 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(adminAuthInterceptor)
                 // 只拦管理端。消费者端接口是公开的，加鉴权反而让演示多一步
                 .addPathPatterns("/api/admin/**")
-                .excludePathPatterns("/api/admin/ping");
+                // 登录与探活本身不能要求令牌，否则永远登不进去
+                .excludePathPatterns("/api/admin/ping", "/api/admin/login");
     }
 
     @Override

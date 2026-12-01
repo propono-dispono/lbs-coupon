@@ -15,31 +15,31 @@
     </div>
     <div class="spacer"></div>
 
-    <div class="loc-bar">
+    <div class="loc-bar" id="locBar">
         <span class="dot"></span>
-        <select id="presetSelect" title="切换到不同位置，观察附近券的变化">
-            <option value="23.1245,113.3615">棠下村（默认）</option>
-            <option value="23.1292,113.3696">天河公园（约 1 公里）</option>
-            <option value="23.1189,113.3232">珠江新城（约 4 公里，边界）</option>
-            <option value="23.1902,113.4003">龙洞（约 8.3 公里，圈外）</option>
-            <option value="23.0085,113.3480">番禺万博（约 12.9 公里，圈外）</option>
-        </select>
+        <input id="addrSearch" class="addr-input" placeholder="搜索门店或地址" autocomplete="off"
+               title="输入关键词搜索，如「大学城」「天河公园」「华强北」">
+        <button class="loc-clear" id="locClear" title="清空">×</button>
+        <div class="suggest-list" id="suggestList"></div>
     </div>
     <button class="btn-ghost" id="btnLocate" title="使用浏览器定位">◎ 我的位置</button>
+    <a class="btn-ghost" href="/admin.html" style="text-decoration:none" title="进入运营后台">⚙ 运营后台</a>
 </header>
 
 <main class="layout">
 
-    <section class="panel">
-        <h2 class="panel-title">距离雷达</h2>
+    <section class="panel map-panel">
+        <h2 class="panel-title">附近门店分布</h2>
         <p class="panel-sub" id="radarSub">以当前位置为圆心，半径 5 公里</p>
-        <div class="radar-wrap">
-            <div id="radar"></div>
+        <div class="map-wrap" id="mapWrap">
+            <div id="map"></div>
+            <div id="radar" class="radar-fallback"></div>
         </div>
         <div class="radar-legend">
-            <span><i style="background:#0f766e"></i>我</span>
-            <span><i style="background:#dc2626"></i>有可领券的门店</span>
-            <span><i style="background:#9ca3af"></i>无券门店</span>
+            <span><i style="background:#0f766e"></i>我的位置</span>
+            <span><i style="background:#dc2626"></i>可领券的门店</span>
+            <span><i style="background:#9ca3af"></i>暂无券的门店</span>
+            <span style="color:var(--text-mute)">虚线为 5 公里范围</span>
         </div>
     </section>
 

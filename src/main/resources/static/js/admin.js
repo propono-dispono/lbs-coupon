@@ -96,6 +96,9 @@
         }).catch(function (err) {
             setTokenState(false);
             toast(err.message, 'error');
+            // 令牌失效或没登录，退回登录门，而不是停在一个空表格上
+            sessionStorage.removeItem('lbs_admin_logged');
+            $('loginMask').classList.remove('hide');
         });
     }
 
@@ -582,9 +585,69 @@
         });
     }
 
+    // ---------------------------------------------------------------- 登录
+
+    /** 通过登录门，进入后台 */
+    function enterAdmin() {
+        $('loginMask').classList.add('hide');
+        $('tokenInput').value = token;
+        loadAll();
+    }
+
+    /**
+     * 登录表单。
+     *
+     * 【为什么还要向后端验证】前端虽然预填了账号密码，但真正的凭据校验必须在服务端做，
+     * 否则改一下 localStorage 就能绕过。这里调 /api/admin/login，由后端比对配置里的账号密码，
+     * 校验通过才下发令牌；后续所有管理接口仍然靠这个令牌鉴权。
+     */
+    function bindLogin() {
+        $('loginForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var btn = $('loginBtn');
+            btn.disabled = true;
+            btn.textContent = '登录中…';
+
+            fetch('/api/admin/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username: $('loginUser').value.trim(),
+                    password: $('loginPass').value
+                })
+            }).then(function (res) {
+                return res.json().catch(function () {
+                    return { code: -1, message: '响应解析失败' };
+                }).then(function (body) {
+                    if (!res.ok || body.code !== 0) {
+                        throw new Error(body.message || ('登录失败（HTTP ' + res.status + '）'));
+                    }
+                    return body.data;
+                });
+            }).then(function (data) {
+                token = data.token;
+                sessionStorage.setItem(TOKEN_KEY, token);
+                sessionStorage.setItem('lbs_admin_logged', '1');
+                btn.disabled = false;
+                btn.textContent = '登 录';
+                enterAdmin();
+                toast('登录成功，欢迎 ' + (data.username || 'admin'), 'success');
+            }).catch(function (err) {
+                btn.disabled = false;
+                btn.textContent = '登 录';
+                toast(err.message, 'error');
+                $('loginPass').select();
+            });
+        });
+    }
+
     // ---------------------------------------------------------------- 启动
 
-    $('tokenInput').value = token;
     bindEvents();
-    loadAll();
+    bindLogin();
+
+    // 【为什么每次都显示登录门】之前用 sessionStorage 记住登录态，结果刷新页面就直接进后台，
+    // 看起来像「绕过了登录」。演示场景下宁可多一次点击，也要保证「进后台 = 必须登录」这个语义成立。
+    $('tokenInput').value = token;
+    sessionStorage.removeItem('lbs_admin_logged');
 })();
