@@ -8,11 +8,21 @@
 
 ## 一、运行方式
 
+> ⚠️ **先分清两个压缩包，这是最容易踩的坑**
+>
+> | 你下载的文件 | 是什么 | 怎么跑 |
+> |---|---|---|
+> | `lbs-coupon-win-x64.zip`（**Release 附件**） | 绿色包，含 jar 和 JRE | 解压后**双击 `start.bat`** |
+> | `lbs-coupon-main.zip`（仓库首页 Code → Download ZIP） | 源码，没有 jar | 解压后执行 `mvnw.cmd spring-boot:run` |
+>
+> 源码包里的 `start.bat` 是给绿色包用的，在源码目录里双击它会提示"找不到 app.jar"，这是正常的。
+
 ### 方式 A：绿色包（推荐，零安装）
 
-1. 解压 `lbs-coupon-win-x64.zip`
-2. 双击 **`start.bat`**
-3. 等 3~5 秒，浏览器自动打开 `http://127.0.0.1:8080`
+1. 从 [Releases](https://github.com/propono-dispono/lbs-coupon/releases) 下载 `lbs-coupon-win-x64.zip`
+2. **完整解压**到任意目录（不要在压缩包预览窗口里直接运行）
+3. 双击 **`start.bat`**
+4. 等 3~5 秒，浏览器自动打开 `http://127.0.0.1:8080`
 
 不需要装 JDK、不需要装数据库、不需要联网。压缩包里已经带了裁剪过的 JRE（约 45MB）和嵌入式数据库。
 

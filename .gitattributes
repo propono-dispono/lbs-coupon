@@ -5,6 +5,10 @@
 *.bat text eol=crlf
 *.cmd text eol=crlf
 
+# start.bat 用 GBK 编码（中文 Windows 的 cmd 默认代码页 936），
+# 必须禁止 git 做任何换行符转换，否则解析会错乱
+start.bat -text
+
 # Maven Wrapper 是 shell 脚本，必须保持 LF
 mvnw text eol=lf
 scripts/*.sh text eol=lf
