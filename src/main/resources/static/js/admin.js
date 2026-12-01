@@ -93,6 +93,7 @@
             $('badgeProducts').textContent = state.products.length;
             setTokenState(true);
             render();
+            loadStats();
         }).catch(function (err) {
             setTokenState(false);
             toast(err.message, 'error');
@@ -100,6 +101,34 @@
             sessionStorage.removeItem('lbs_admin_logged');
             $('loginMask').classList.remove('hide');
         });
+    }
+
+    // ---------------------------------------------------------------- 总览
+
+    /**
+     * 顶部统计卡片。
+     *
+     * 【为什么放这几个指标】运营一进后台最想知道的是「有多少券在跑、领出去多少、
+     * 哪些快没了」，而不是先看到一张几百行的表格。
+     */
+    function loadStats() {
+        api('/api/admin/stats').then(function (s) {
+            $('statCards').innerHTML = ''
+                + card('上架 / 总券数', s.couponOnline + ' / ' + s.couponTotal, '')
+                + card('门店总数', s.storeTotal, '')
+                + card('商品总数', s.productTotal, '')
+                + card('累计领取', s.claimedTotal, '')
+                + card('库存告警', s.lowStockCount, s.lowStockCount > 0 ? 'warn' : '');
+        }).catch(function () {
+            $('statCards').innerHTML = '';
+        });
+    }
+
+    function card(label, value, cls) {
+        return '<div class="stat-card ' + cls + '">'
+            + '<div class="label">' + label + '</div>'
+            + '<div class="value">' + value + '</div>'
+            + '</div>';
     }
 
     // ---------------------------------------------------------------- 渲染

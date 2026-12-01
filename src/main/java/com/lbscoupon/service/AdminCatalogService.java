@@ -133,4 +133,39 @@ public class AdminCatalogService {
     public List<Coupon> listAllCoupons() {
         return couponMapper.selectList(null);
     }
+
+    /**
+     * 管理端总览数据。
+     *
+     * <p>【为什么要有这个】后台一进去就是一张大表格，看不出「现在整体什么状况」。
+     * 运营最关心的其实是三件事：上架了多少券、今天领出去多少、哪些券快没了。</p>
+     */
+    public java.util.Map<String, Object> stats() {
+        java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+
+        long couponTotal = couponMapper.selectCount(null);
+        long couponOnline = couponMapper.selectCount(
+                new LambdaQueryWrapper<Coupon>().eq(Coupon::getStatus, 1));
+        long storeTotal = storeMapper.selectCount(null);
+        long productTotal = productMapper.selectCount(null);
+
+        // 已领总量：把券上的冗余计数加起来即可，不用扫领取流水表
+        long claimedTotal = couponMapper.selectList(null).stream()
+                .mapToLong(c -> c.getClaimedCount() == null ? 0 : c.getClaimedCount())
+                .sum();
+
+        // 库存告警：剩余不足 20 张且仍在上架的券
+        long lowStock = couponMapper.selectList(
+                        new LambdaQueryWrapper<Coupon>().eq(Coupon::getStatus, 1)).stream()
+                .filter(c -> c.remainingStock() < 20)
+                .count();
+
+        body.put("couponTotal", couponTotal);
+        body.put("couponOnline", couponOnline);
+        body.put("storeTotal", storeTotal);
+        body.put("productTotal", productTotal);
+        body.put("claimedTotal", claimedTotal);
+        body.put("lowStockCount", lowStock);
+        return body;
+    }
 }
