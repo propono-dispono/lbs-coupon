@@ -215,24 +215,6 @@
             position: { right: '16px', bottom: '56px' }
         }));
 
-        // 校正模式：点了「标记真实位置」之后，在地图上点哪算哪
-        mapState.map.on('click', function (e) {
-            if (!calibrateMode) return;
-            var lng = e.lnglat.getLng();
-            var lat = e.lnglat.getLat();
-            exitCalibrate();
-            state.myLat = lat;
-            state.myLng = lng;
-            state.lat = lat;
-            state.lng = lng;
-            state.accuracy = 0;
-            state.locationSource = 'manual';
-            state.locationName = '我校正的位置';
-            $('addrSearch').value = state.locationName;
-            toast('已按你标记的位置重新查询', 'success');
-            refresh();
-        });
-
         mapState.ready = true;
         $('mapWrap').classList.add('has-map');
     }
@@ -338,49 +320,6 @@
             sdk: '混合定位',
             manual: '手动校正'
         }[s] || '定位';
-    }
-
-    var calibrateMode = false;
-
-    /**
-     * 精度差时把校正入口亮出来。
-     *
-     * 【为什么要有这个】高德的 WiFi 热点库在校园、宿舍这类区域常常命中错误的 AP，
-     * 实测把「广工大学城西生活区」定位到了 3 公里外的「新造镇某科技公司」。
-     * 这是外部数据缺失，前端算法解决不了；但可以像美团、滴滴那样，
-     * 让用户自己在地图上点一下真实位置，把控制权交回去。
-     */
-    function showCalibrateHint(accuracy, address) {
-        var el = $('calibrateHint');
-        if (!el) return;
-        el.innerHTML = '定位精度 ±' + accuracy + ' 米'
-            + (address ? '（' + esc(address) + '）' : '')
-            + '，位置可能不准。'
-            + '<button id="btnCalibrate">在地图上标记我的真实位置</button>';
-        el.classList.add('show');
-        var btn = $('btnCalibrate');
-        if (btn) {
-            btn.addEventListener('click', enterCalibrate);
-        }
-    }
-
-    function enterCalibrate() {
-        if (!mapState.ready || !mapState.map) {
-            toast('地图还没加载完成，稍后再试', 'error');
-            return;
-        }
-        calibrateMode = true;
-        $('mapWrap').classList.add('calibrating');
-        var el = $('calibrateHint');
-        el.innerHTML = '请在地图上点击你的真实位置（按 Esc 取消）';
-        el.classList.add('show');
-        toast('请在地图上点击你的真实位置', 'success');
-    }
-
-    function exitCalibrate() {
-        calibrateMode = false;
-        $('mapWrap').classList.remove('calibrating');
-        $('calibrateHint').classList.remove('show');
     }
 
     /**
@@ -698,10 +637,6 @@
                     toast('已定位（±' + state.accuracy + ' 米 · ' + sourceLabel(state.locationSource)
                         + '），最近门店：' + nearest.name + ' ' + nearest.distanceText, 'success');
                 }
-                // 精度差就主动把「手动校正」摆出来，而不是假装定位很准
-                if (state.accuracy > 300) {
-                    showCalibrateHint(state.accuracy, address);
-                }
             }, 900);
         }
 
@@ -971,10 +906,6 @@
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') {
                 closeModal();
-                if (calibrateMode) {
-                    exitCalibrate();
-                    toast('已取消位置校正', 'error');
-                }
             }
         });
 
