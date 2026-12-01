@@ -913,3 +913,32 @@ button {
     background: rgba(217, 119, 6, .12);
     color: var(--amber);
 }
+
+/* ==========================================================
+   高德地图覆盖物
+   绿点 = 查询中心，绿圈 = 5 公里范围，红点 = 圈内有券门店
+   ========================================================== */
+
+.center-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #16a34a;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, .6);
+    animation: mePulse 2s infinite;
+}
+
+.store-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #9ca3af;
+    border: 2.5px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+}
+
+.store-dot.active {
+    background: #dc2626;
+    animation: dotPulse 2s infinite;
+}

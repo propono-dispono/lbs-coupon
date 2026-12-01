@@ -129,61 +129,6 @@
 
     // ---------------------------------------------------------------- 雷达图
 
-    /**
-     * 内置地点库。
-     *
-     * 【为什么要自己存一份】精确到街道的地址搜索需要高德/腾讯的地理编码 API（要申请 Key），
-     * 而免费的 OpenStreetMap Nominatim 在当前网络下连不通（CONNECT 502）。
-     * 为了让「输入任意城市名都能定位过去」不依赖外部服务，把全国主要城市与广深地标的坐标内置一份。
-     * 坐标采用 GCJ-02，与高德瓦片同一坐标系，转换都不需要，直接可用。
-     */
-    var PLACES = [
-        { name: '北京', full: '北京市 · 天安门', lat: 39.9087, lng: 116.3975 },
-        { name: '天津', full: '天津市 · 意式风情区', lat: 39.1340, lng: 117.2010 },
-        { name: '石家庄', full: '石家庄市 · 北国商城', lat: 38.0420, lng: 114.5140 },
-        { name: '太原', full: '太原市 · 五一广场', lat: 37.8700, lng: 112.5490 },
-        { name: '呼和浩特', full: '呼和浩特市', lat: 40.8420, lng: 111.7490 },
-        { name: '沈阳', full: '沈阳市 · 中街', lat: 41.8050, lng: 123.4580 },
-        { name: '长春', full: '长春市 · 人民广场', lat: 43.8830, lng: 125.3230 },
-        { name: '哈尔滨', full: '哈尔滨市 · 中央大街', lat: 45.7740, lng: 126.6170 },
-        { name: '上海', full: '上海市 · 人民广场', lat: 31.2304, lng: 121.4737 },
-        { name: '南京', full: '南京市 · 新街口', lat: 32.0422, lng: 118.7842 },
-        { name: '杭州', full: '杭州市 · 西湖', lat: 30.2459, lng: 120.1487 },
-        { name: '苏州', full: '苏州市 · 观前街', lat: 31.3044, lng: 120.6199 },
-        { name: '合肥', full: '合肥市 · 天鹅湖', lat: 31.8200, lng: 117.2270 },
-        { name: '福州', full: '福州市 · 三坊七巷', lat: 26.0740, lng: 119.2960 },
-        { name: '厦门', full: '厦门市 · 中山路', lat: 24.4790, lng: 118.0890 },
-        { name: '南昌', full: '南昌市 · 八一广场', lat: 28.6820, lng: 115.8930 },
-        { name: '济南', full: '济南市 · 泉城广场', lat: 36.6660, lng: 117.0210 },
-        { name: '青岛', full: '青岛市 · 五四广场', lat: 36.0670, lng: 120.3840 },
-        { name: '郑州', full: '郑州市 · 二七广场', lat: 34.7570, lng: 113.6650 },
-        { name: '武汉', full: '武汉市 · 黄鹤楼', lat: 30.5449, lng: 114.3025 },
-        { name: '长沙', full: '长沙市 · 五一广场', lat: 28.1960, lng: 112.9770 },
-        { name: '广州', full: '广州市 · 珠江新城', lat: 23.1189, lng: 113.3232 },
-        { name: '深圳', full: '深圳市 · 市民中心', lat: 22.5431, lng: 114.0645 },
-        { name: '南宁', full: '南宁市 · 朝阳广场', lat: 22.8170, lng: 108.3200 },
-        { name: '海口', full: '海口市 · 骑楼老街', lat: 20.0450, lng: 110.3420 },
-        { name: '重庆', full: '重庆市 · 解放碑', lat: 29.5585, lng: 106.5770 },
-        { name: '成都', full: '成都市 · 天府广场', lat: 30.6572, lng: 104.0665 },
-        { name: '贵阳', full: '贵阳市 · 喷水池', lat: 26.5800, lng: 106.6300 },
-        { name: '昆明', full: '昆明市 · 南屏街', lat: 25.0390, lng: 102.7100 },
-        { name: '拉萨', full: '拉萨市 · 布达拉宫', lat: 29.6570, lng: 91.1170 },
-        { name: '西安', full: '西安市 · 钟楼', lat: 34.2610, lng: 108.9450 },
-        { name: '兰州', full: '兰州市 · 东方红广场', lat: 36.0610, lng: 103.8270 },
-        { name: '西宁', full: '西宁市', lat: 36.6170, lng: 101.7780 },
-        { name: '银川', full: '银川市', lat: 38.4870, lng: 106.2310 },
-        { name: '乌鲁木齐', full: '乌鲁木齐市 · 大巴扎', lat: 43.7928, lng: 87.6177 },
-        { name: '香港', full: '香港 · 中环', lat: 22.2820, lng: 114.1580 },
-        { name: '澳门', full: '澳门 · 议事亭前地', lat: 22.1970, lng: 113.5390 },
-        { name: '台北', full: '台北 · 101', lat: 25.0340, lng: 121.5650 },
-        { name: '大学城南', full: '广州 · 大学城南地铁站', lat: 23.0470, lng: 113.3970 },
-        { name: '广州南站', full: '广州 · 广州南站', lat: 22.9890, lng: 113.2640 },
-        { name: '白云机场', full: '广州 · 白云国际机场', lat: 23.3920, lng: 113.3090 },
-        { name: '广州塔', full: '广州 · 小蛮腰', lat: 23.1066, lng: 113.3245 },
-        { name: '北京路', full: '广州 · 北京路步行街', lat: 23.1250, lng: 113.2640 },
-        { name: '深圳北站', full: '深圳 · 深圳北站', lat: 22.6100, lng: 114.0290 },
-        { name: '世界之窗', full: '深圳 · 世界之窗', lat: 22.5390, lng: 113.9740 }
-    ];
 
     // ---------------------------------------------------------------- 地图
 
@@ -195,163 +140,122 @@
      * 【为什么这么做】直接把地图写死在 HTML 里，一旦瓦片被墙，整块区域就是空白，
      * 面试现场会出现「左边全白、右边有券」的诡异画面。渐进增强保证任何网络下都有东西可看。
      */
-    var LEAFLET_VER = '1.9.4';
+    // ---------------------------------------------------------------- 高德地图
+
+    /**
+     * 高德 JS API 配置。
+     *
+     * 【为什么最后落到高德】前面依次试过：自绘 SVG 雷达图（画不出真实街道）、
+     * Leaflet + 高德瓦片（能画地图，但地点搜索只能查自己库里那几十条门店与城市）、
+     * 免费 Nominatim（当前网络下 CONNECT 502 连不通）。
+     * 要做到「输入任意地点都能定位」并且「定位精确到百米」，只能接真实的地理编码与定位服务。
+     *
+     * 【Key 放在前端这件事，说清楚】JS API 的 Key 必须出现在浏览器里，这是机制决定的，
+     * 藏在任何地方都等于公开。真正的防护是在高德控制台配「域名白名单」，
+     * 而不是把它从代码里挖走藏起来。
+     */
+    var AMAP_KEY = 'f8274ea6437df2fef02b71feb63c0864';
+    var AMAP_SECRET = 'f8f3e4cc3ec3f5ec02e85254a0833746';
+
     var mapState = {
         ready: false,
         map: null,
         markers: [],
         circle: null,
-        meMarker: null,
-        linkLine: null,
-        tileLoaded: false
+        centerMarker: null
     };
 
-    /** 动态加载 Leaflet 的 CSS 与 JS，6 秒超时就认定不可用 */
-    function loadLeaflet(done) {
-        if (window.L) {
+    /** 动态加载高德 JS API。8 秒还没就绪就放弃，退回自绘雷达图 */
+    function loadAMap(done) {
+        if (window.AMap) {
             done(true);
             return;
         }
-        var pending = 2;
         var settled = false;
-        var timer = setTimeout(function () {
-            if (!settled) {
-                settled = true;
-                done(false);
-            }
-        }, 6000);
 
-        function finish() {
-            if (settled) return;
-            if (--pending === 0) {
-                settled = true;
-                clearTimeout(timer);
-                done(!!window.L);
-            }
-        }
-
-        function abort() {
+        function finish(ok) {
             if (settled) return;
             settled = true;
-            clearTimeout(timer);
-            done(false);
+            done(ok);
         }
 
-        var link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = 'https://unpkg.com/leaflet@' + LEAFLET_VER + '/dist/leaflet.css';
-        link.onload = finish;
-        link.onerror = abort;
-        document.head.appendChild(link);
+        // 新版 JS API 强制要求安全密钥，且必须在加载脚本之前挂到 window 上
+        window._AMapSecurityConfig = { securityJsCode: AMAP_SECRET };
 
-        var js = document.createElement('script');
-        js.src = 'https://unpkg.com/leaflet@' + LEAFLET_VER + '/dist/leaflet.js';
-        js.async = true;
-        js.onload = finish;
-        js.onerror = abort;
-        document.head.appendChild(js);
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://webapi.amap.com/maps?v=2.0&key=' + AMAP_KEY
+            + '&plugin=AMap.AutoComplete,AMap.PlaceSearch,AMap.Geolocation,AMap.Scale,AMap.ToolBar';
+        s.onload = function () {
+            // onload 时 AMap 可能还没挂载完，留一帧
+            setTimeout(function () { finish(!!window.AMap); }, 80);
+        };
+        s.onerror = function () { finish(false); };
+        document.head.appendChild(s);
+
+        setTimeout(function () { finish(!!window.AMap); }, 8000);
+    }
+
+    function initMap() {
+        mapState.map = new window.AMap.Map('map', {
+            zoom: 14,
+            // 【坐标系】高德是 [经度, 纬度] 顺序，和 Leaflet 的 [纬度, 经度] 正好相反
+            center: [state.lng, state.lat],
+            viewMode: '2D',
+            resizeEnable: true
+        });
+
+        mapState.map.addControl(new window.AMap.Scale());
+        mapState.map.addControl(new window.AMap.ToolBar({
+            position: { right: '16px', bottom: '56px' }
+        }));
+
+        mapState.ready = true;
+        $('mapWrap').classList.add('has-map');
     }
 
     /**
-     * 初始化地图容器。
-     *
-     * 【坐标系】高德瓦片本身是按 GCJ-02 渲染的，所以只要传入的经纬度也是 GCJ-02，
-     * 点位就会和底图对齐，不需要额外纠偏。本项目的门店数据统一按 GCJ-02 录入，
-     * 而浏览器定位返回的是 WGS-84，所以在 locate() 里做了一次 WGS-84 → GCJ-02 转换。
+     * 重画覆盖物。三类元素语义严格分开：
+     * <ul>
+     *   <li>绿点 = 当前查询中心（搜索选中的地方，或者我定位到的位置）</li>
+     *   <li>绿圈 = 5 公里查询半径，半径值与请求后端的 radiusKm 同源，保证「圈里的就是列表里的」</li>
+     *   <li>红点 = 圈内且当前有券可领的门店；灰点 = 圈内但暂时无券</li>
+     * </ul>
      */
-    function initMap() {
-        var el = $('map');
-        mapState.map = window.L.map(el, {
-            zoomControl: true,
-            attributionControl: false,
-            scrollWheelZoom: true
-        }).setView([state.lat, state.lng], 14);
-
-        var tiles = window.L.tileLayer(
-            'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
-            { subdomains: ['1', '2', '3', '4'], maxZoom: 18, minZoom: 3 }
-        ).addTo(mapState.map);
-
-        tiles.on('tileload', function () {
-            mapState.tileLoaded = true;
-        });
-
-        // 容器可能在布局完成前就初始化了，下一帧强制重算一次尺寸
-        setTimeout(function () {
-            if (mapState.map) mapState.map.invalidateSize();
-        }, 120);
-
-        // 3 秒内一张瓦片都没加载出来（被墙 / 内网 / 域名不通），退回雷达图
-        setTimeout(function () {
-            if (!mapState.tileLoaded) {
-                $('mapWrap').classList.remove('has-map');
-                mapState.ready = false;
-                renderRadar();
-            }
-        }, 3200);
-
-        // 撤掉雷达图覆盖层，露出地图
-        $('mapWrap').classList.add('has-map');
-        mapState.ready = true;
-    }
-
-    /** 按当前坐标与券数据刷新地图上的标记、5 公里圈与视野 */
     function updateMap() {
-        var L = window.L;
         var map = mapState.map;
         if (!map) return;
 
-        mapState.markers.forEach(function (m) { map.removeLayer(m); });
+        map.remove(mapState.markers);
+        if (mapState.circle) map.remove(mapState.circle);
+        if (mapState.centerMarker) map.remove(mapState.centerMarker);
         mapState.markers = [];
-        if (mapState.circle) map.removeLayer(mapState.circle);
-        if (mapState.meMarker) map.removeLayer(mapState.meMarker);
-        if (mapState.linkLine) map.removeLayer(mapState.linkLine);
 
-        // 我的实际位置（绿点）。没定位过就退化到当前浏览中心，并在弹窗里说明
-        var hasMyLoc = state.myLat !== null && state.myLng !== null;
-        var meLat = hasMyLoc ? state.myLat : state.lat;
-        var meLng = hasMyLoc ? state.myLng : state.lng;
-        var meTitle = hasMyLoc
-            ? '我的实际位置' + (state.accuracy ? '（±' + state.accuracy + ' 米）' : '')
-            : '当前位置（未定位，显示为浏览中心）';
+        // 绿点：查询中心
+        mapState.centerMarker = new window.AMap.Marker({
+            position: [state.lng, state.lat],
+            content: '<div class="center-dot"></div>',
+            offset: new window.AMap.Pixel(-10, -10),
+            zIndex: 200,
+            title: state.locationName
+        });
+        mapState.centerMarker.setMap(map);
 
-        mapState.meMarker = L.marker([meLat, meLng], {
-            icon: L.divIcon({
-                className: '',
-                html: '<span class="me-dot"></span>',
-                iconSize: [18, 18],
-                iconAnchor: [9, 9]
-            }),
-            zIndexOffset: 1000
-        }).addTo(map).bindPopup(
-            '<div class="map-pop-name">' + meTitle + '</div>'
-            + '<div class="map-pop-meta">' + meLat.toFixed(5) + ', ' + meLng.toFixed(5) + '</div>'
-        );
-
-        // 浏览中心和我的位置不重合时，画一条虚线把两者连起来，直观表达「我看的不是我脚下」
-        var offset = hasMyLoc
-            && (Math.abs(meLat - state.lat) > 1e-6 || Math.abs(meLng - state.lng) > 1e-6);
-        if (offset) {
-            mapState.linkLine = L.polyline([[meLat, meLng], [state.lat, state.lng]], {
-                color: '#16a34a',
-                weight: 1.5,
-                opacity: 0.55,
-                dashArray: '4 6'
-            }).addTo(map);
-        }
-
-        // 5 公里范围圈
-        mapState.circle = L.circle([state.lat, state.lng], {
+        // 绿圈：5 公里范围
+        mapState.circle = new window.AMap.Circle({
+            center: [state.lng, state.lat],
             radius: RADIUS_KM * 1000,
-            color: '#0f766e',
-            weight: 2,
-            opacity: 0.75,
-            fillColor: '#0f766e',
-            fillOpacity: 0.045,
-            dashArray: '8 8'
-        }).addTo(map);
+            strokeColor: '#16a34a',
+            strokeWeight: 2,
+            strokeOpacity: 0.85,
+            strokeStyle: 'dashed',
+            fillColor: '#16a34a',
+            fillOpacity: 0.05,
+            zIndex: 10
+        });
+        mapState.circle.setMap(map);
 
-        // 每家门店在「我附近」有几张可领券
+        // 每家门店在圈内有几张可领券
         var couponCount = {};
         state.coupons.forEach(function (c) {
             (c.availableStores || []).forEach(function (s) {
@@ -361,42 +265,40 @@
 
         state.stores.forEach(function (s) {
             var n = couponCount[s.id] || 0;
-            var marker = L.marker([s.lat, s.lng], {
-                icon: L.divIcon({
-                    className: '',
-                    html: '<span class="map-dot' + (n > 0 ? ' active' : '') + '"></span>',
-                    iconSize: [16, 16],
-                    iconAnchor: [8, 8]
-                })
-            }).addTo(map);
+            var marker = new window.AMap.Marker({
+                position: [s.lng, s.lat],
+                content: '<div class="store-dot' + (n > 0 ? ' active' : '') + '"></div>',
+                offset: new window.AMap.Pixel(-8, -8),
+                zIndex: 100
+            });
 
-            marker.bindPopup(
-                '<div class="map-pop-name">' + esc(s.name) + '</div>'
-                + '<div class="map-pop-meta">' + esc(s.address) + '</div>'
-                + '<div class="map-pop-meta" style="margin-top:4px">距你 ' + esc(s.distanceText) + '</div>'
-                + (n > 0
-                    ? '<span class="map-pop-badge">' + n + ' 张券可领</span>'
-                    : '<span class="map-pop-badge none">暂无可用券</span>')
-            );
+            marker.on('click', function () {
+                var info = new window.AMap.InfoWindow({
+                    content: '<div class="map-pop-name">' + esc(s.name) + '</div>'
+                        + '<div class="map-pop-meta">' + esc(s.address) + '</div>'
+                        + '<div class="map-pop-meta" style="margin-top:4px">距中心 ' + esc(s.distanceText) + '</div>'
+                        + (n > 0
+                            ? '<span class="map-pop-badge">' + n + ' 张券可领</span>'
+                            : '<span class="map-pop-badge none">暂无可用券</span>'),
+                    offset: new window.AMap.Pixel(0, -12)
+                });
+                info.open(map, [s.lng, s.lat]);
+            });
+
+            marker.setMap(map);
             mapState.markers.push(marker);
         });
 
-        // 视野：框住「浏览中心 + 我的位置 + 所有附近门店」，三者都要在画面里
+        // 视野：中心 + 圈 + 所有门店一起框进画面
         if (state.stores.length) {
-            var bounds = L.latLngBounds([[state.lat, state.lng], [meLat, meLng]]);
-            state.stores.forEach(function (s) { bounds.extend([s.lat, s.lng]); });
-            map.fitBounds(bounds.pad(0.2), { maxZoom: 15, animate: false });
+            map.setFitView([mapState.centerMarker, mapState.circle].concat(mapState.markers),
+                false, [40, 40, 40, 40], 16);
         } else {
-            // 没有门店时必须以「浏览中心」为准。
-            // 这里曾经写成 meLat/meLng，导致搜「北京」这种没有门店的地方时，
-            // 地图又被拉回到我的真实位置，看起来像「搜索没生效」。
-            map.setView([state.lat, state.lng], 13, { animate: false });
+            map.setZoomAndCenter(13, [state.lng, state.lat]);
         }
-        // 内容变化后尺寸可能又变了，再算一次
-        map.invalidateSize();
     }
 
-    /** 统一入口：能画地图就画地图，否则退回雷达图 */
+    /** 统一入口：高德就绪就画地图，否则退回雷达图 */
     function renderMapOrRadar() {
         if (mapState.ready) {
             updateMap();
@@ -694,43 +596,81 @@
      * 一旦定位结果附近没有门店，会提示切回演示地点。
      */
     function locate() {
-        if (!navigator.geolocation) {
-            toast('当前浏览器不支持定位，已使用演示地点', 'error');
-            return;
-        }
         var btn = $('btnLocate');
         btn.disabled = true;
         btn.textContent = '定位中…';
 
-        navigator.geolocation.getCurrentPosition(function (pos) {
+        /** 定位成功后的统一处理：更新状态、刷新页面、给出可读反馈 */
+        function done(lat, lng, accuracy, address) {
             btn.disabled = false;
             btn.textContent = '◎ 我的位置';
-            // 浏览器给的是 WGS-84，统一转成 GCJ-02 再参与距离计算与打点
-            var gcj = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
-            state.myLat = gcj[0];
-            state.myLng = gcj[1];
-            // 定位后默认把浏览中心也拉回自己身上
-            state.lat = gcj[0];
-            state.lng = gcj[1];
-            state.accuracy = Math.round(pos.coords.accuracy || 0);
-            state.locationName = '我的位置';
-            $('addrSearch').value = '我的位置';
+            state.myLat = lat;
+            state.myLng = lng;
+            // 定位后把浏览中心也拉回自己身上
+            state.lat = lat;
+            state.lng = lng;
+            state.accuracy = Math.round(accuracy || 0);
+            state.locationName = address || '我的位置';
+            $('addrSearch').value = state.locationName;
             refresh();
             setTimeout(function () {
                 if (state.stores.length === 0) {
                     toast('你附近 5 公里没有门店，试试搜索「大学城」「天河公园」', 'error');
                 } else {
-                    // 报出最近门店与距离，用户一眼就能判断定位准不准
                     var nearest = state.stores[0];
                     toast('已定位（±' + state.accuracy + ' 米），最近门店：'
                         + nearest.name + ' ' + nearest.distanceText, 'success');
                 }
             }, 900);
-        }, function (err) {
+        }
+
+        function fail(msg) {
             btn.disabled = false;
             btn.textContent = '◎ 我的位置';
-            toast('定位失败（' + (err.message || '已拒绝授权') + '），继续使用演示地点', 'error');
-        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+            toast('定位失败：' + msg + '，可以手动搜索地点', 'error');
+        }
+
+        /*
+         * 优先用高德定位。
+         *
+         * 【这是「我的位置不准」的根治方案】浏览器原生 Geolocation 依赖 Google 的定位服务，
+         * 国内访问不到就退化到 IP 定位，实测出现过精度 ±50000 米、直接把广州的用户定位到南京。
+         * 高德定位用的是高德自己的 WiFi/基站库，国内通常能到 ±30~100 米。
+         */
+        if (window.AMap && window.AMap.Geolocation) {
+            var geo = new window.AMap.Geolocation({
+                enableHighAccuracy: true,
+                timeout: 12000,
+                needAddress: true,
+                extensions: 'all'
+            });
+            geo.getCurrentPosition(function (status, result) {
+                if (status === 'complete' && result.position) {
+                    var addr = result.formattedAddress
+                        || (result.addressComponent && result.addressComponent.township)
+                        || '我的位置';
+                    done(result.position.lat, result.position.lng, result.accuracy, addr);
+                } else {
+                    fallbackBrowserLocate(done, fail);
+                }
+            });
+        } else {
+            fallbackBrowserLocate(done, fail);
+        }
+    }
+
+    /** 高德定位不可用时的退路：浏览器原生定位（精度差，但聊胜于无） */
+    function fallbackBrowserLocate(done, fail) {
+        if (!navigator.geolocation) {
+            fail('浏览器不支持定位');
+            return;
+        }
+        navigator.geolocation.getCurrentPosition(function (pos) {
+            var gcj = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
+            done(gcj[0], gcj[1], pos.coords.accuracy, '我的位置');
+        }, function (err) {
+            fail(err.message || '已拒绝授权');
+        }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
     }
 
     // ---------------------------------------------------------------- 地址搜索
@@ -738,11 +678,49 @@
     var searchTimer = null;
 
     /**
-     * 地址搜索框：输入关键词 → 后端模糊匹配门店 → 下拉建议 → 选中即切换到该门店位置。
+     * 调高德 POI 搜索，覆盖「任意地点」——小区、学校、地铁站、写字楼都能搜到。
      *
-     * 【为什么不用下拉预设】预设只能覆盖几个写死的点，用户想去哪就去哪。
-     * 搜索走的是真实门店库（65 家），输入「大学城」「天河」「华强北」都能命中，
-     * 选中后等于把「我的位置」挪到那家门店，后续 5 公里匹配完全一样。
+     * 【为什么用 PlaceSearch 而不是 AutoComplete】AutoComplete 返回的 tips 里有一部分
+     * 只有名称和区域、没有经纬度，还得再调一次详情接口才能定位；
+     * PlaceSearch 一次就返回带 location 的 POI 列表，少一次往返。
+     */
+    function searchPlace(keyword, cb) {
+        if (!window.AMap || !window.AMap.PlaceSearch) {
+            cb([]);
+            return;
+        }
+        // 复用同一个服务实例，避免每次输入都 new 一个
+        if (!searchPlace._service) {
+            searchPlace._service = new window.AMap.PlaceSearch({
+                pageSize: 10,
+                pageIndex: 1,
+                extensions: 'base'
+            });
+        }
+        searchPlace._service.search(keyword, function (status, result) {
+            if (status !== 'complete' || !result.poiList || !result.poiList.pois) {
+                cb([]);
+                return;
+            }
+            cb(result.poiList.pois.filter(function (p) {
+                return p.location && p.location.lat && p.location.lng;
+            }).map(function (p) {
+                return {
+                    name: p.name,
+                    full: [p.pname, p.cityname, p.adname, p.address].filter(Boolean).join(' '),
+                    lat: p.location.lat,
+                    lng: p.location.lng
+                };
+            }));
+        });
+    }
+
+    /**
+     * 地址搜索框：输入关键词 → 同时查「自己的门店库」和「高德 POI」→ 合并下拉建议。
+     *
+     * 【为什么两路都查】门店库里的店身上挂着券，点进去立刻能看到可领的券；
+     * 而高德 POI 覆盖任意地点，但那里未必有我们的门店。
+     * 门店优先展示、地点排在后面，用户想要什么一目了然。
      */
     function bindSearch() {
         var input = $('addrSearch');
@@ -791,16 +769,40 @@
                 hideList();
                 return;
             }
-            // 300ms 防抖：连续输入时只发最后一次请求，避免每敲一个字打一次接口
+            // 300ms 防抖：连续输入时只发最后一次请求
             searchTimer = setTimeout(function () {
-                // 本地地点库同步匹配（瞬时），门店库走接口
-                var places = PLACES.filter(function (p) {
-                    return p.name.indexOf(kw) >= 0 || p.full.indexOf(kw) >= 0;
-                }).slice(0, 6);
+                var storesReady = false;
+                var placesReady = false;
+                var storeResult = [];
+                var placeResult = [];
 
+                function tryRender() {
+                    if (storesReady && placesReady) {
+                        renderSuggest(storeResult, placeResult, kw);
+                    }
+                }
+
+                // 一路查自己的门店库（有券的店优先）
                 api('/api/stores/search?keyword=' + encodeURIComponent(kw))
-                    .then(function (stores) { renderSuggest(stores, places, kw); })
-                    .catch(function () { renderSuggest([], places, kw); });
+                    .then(function (stores) { storeResult = stores || []; })
+                    .catch(function () { storeResult = []; })
+                    .then(function () { storesReady = true; tryRender(); });
+
+                // 另一路查高德 POI（任意地点）
+                searchPlace(kw, function (pois) {
+                    placeResult = pois || [];
+                    placesReady = true;
+                    tryRender();
+                });
+
+                // 兜底：高德没就绪时不能让下拉永远不出现
+                setTimeout(function () {
+                    if (!placesReady) {
+                        placeResult = [];
+                        placesReady = true;
+                        tryRender();
+                    }
+                }, 2500);
             }, 300);
         });
 
@@ -898,8 +900,8 @@
     bindEvents();
     refresh();
 
-    // 地图是渐进增强：先让雷达图渲染出来，再后台尝试加载 Leaflet 接管左侧视图
-    loadLeaflet(function (ok) {
+    // 地图是渐进增强：先让雷达图渲染出来，再后台尝试加载高德接管左侧视图
+    loadAMap(function (ok) {
         if (!ok) {
             return; // 保持雷达图
         }
@@ -911,7 +913,6 @@
         } catch (e) {
             mapState.ready = false;
             $('mapWrap').classList.remove('has-map');
-            $('mapWrap').classList.add('no-map');
             renderRadar();
         }
     });
