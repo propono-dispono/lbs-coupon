@@ -401,8 +401,43 @@
         state.locationSource = 'manual';
         state.locationName = '我校正的位置';
         $('addrSearch').value = state.locationName;
-        toast('已按你标记的位置重新查询', 'success');
+        saveLocation(lat, lng, '我校正的位置');
+        toast('已按你标记的位置重新查询，并记住这个位置', 'success');
         refresh();
+    }
+
+    var SAVED_LOC_KEY = 'lbs_saved_location';
+
+    /**
+     * 记住手动校正过的位置。
+     *
+     * 【为什么需要】自动定位在校园/宿舍这类 WiFi 未收录的地方必然不准，
+     * 每次打开都要手动校正一遍太烦。真实产品（美团、滴滴）也都会记住用户的常用位置。
+     * 只存手动校正的结果，不存自动定位结果——自动定位可能本身就是错的。
+     */
+    function saveLocation(lat, lng, name) {
+        try {
+            localStorage.setItem(SAVED_LOC_KEY, JSON.stringify({
+                lat: lat, lng: lng, name: name, ts: Date.now()
+            }));
+        } catch (e) {
+            // 隐私模式下 localStorage 不可写，忽略即可
+        }
+    }
+
+    function loadSavedLocation() {
+        try {
+            var raw = localStorage.getItem(SAVED_LOC_KEY);
+            if (!raw) return null;
+            var d = JSON.parse(raw);
+            // 超过 7 天就作废，避免用户搬了地方还在用旧坐标
+            if (!d || typeof d.lat !== 'number' || Date.now() - d.ts > 7 * 86400000) {
+                return null;
+            }
+            return d;
+        } catch (e) {
+            return null;
+        }
     }
 
     /**
@@ -741,19 +776,47 @@
          * 高德定位用的是高德自己的 WiFi/基站库，国内通常能到 ±30~100 米。
          */
         if (window.BMap && window.BMap.Geolocation) {
-            var geo = new window.BMap.Geolocation();
-            geo.getCurrentPosition(function (r) {
-                if (this.getStatus() === window.BMAP_STATUS_SUCCESS && r.point) {
-                    // 百度定位返回 BD-09，必须转成 GCJ-02 再交给后端算距离
-                    var gcj = bd09ToGcj02(r.point.lat, r.point.lng);
-                    var addr = (r.address
-                        && (r.address.province + r.address.city + r.address.district + r.address.street))
-                        || '我的位置';
-                    done(gcj[0], gcj[1], r.accuracy, addr, 'html5');
-                } else {
-                    fallbackBrowserLocate(done, fail);
-                }
-            }, { enableHighAccuracy: true });
+            /*
+             * 【参数必须放在构造函数里】百度 Geolocation 的 enableHighAccuracy / timeout
+             * 只有在 new 的时候传才可靠；放在 getCurrentPosition 的第二个参数里，
+             * 部分版本会被忽略，结果是它很快放弃精确定位、直接回退成 IP 定位（典型精度 ±1999 米）。
+             *
+             * 【为什么要重试】WiFi 定位第一次经常只拿到 IP 兜底，第二次、第三次才命中热点。
+             * 百度官网之所以看起来更准，很大一部分原因是它愿意等、愿意重试。
+             */
+            var geo = new window.BMap.Geolocation({
+                enableHighAccuracy: true,
+                timeout: 20000,
+                maximumAge: 0
+            });
+            var attempt = 0;
+
+            function tryLocate() {
+                attempt++;
+                geo.getCurrentPosition(function (r) {
+                    var ok = this.getStatus() === window.BMAP_STATUS_SUCCESS && r.point;
+
+                    // 精度差且还有重试机会：再来一次，WiFi 命中往往发生在后几次
+                    if (ok && r.accuracy > 500 && attempt < 3) {
+                        toast('正在精确定位（第 ' + (attempt + 1) + ' 次尝试）…', 'success');
+                        setTimeout(tryLocate, 600);
+                        return;
+                    }
+
+                    if (ok) {
+                        // 百度定位返回 BD-09，必须转成 GCJ-02 再交给后端算距离
+                        var gcj = bd09ToGcj02(r.point.lat, r.point.lng);
+                        var addr = (r.address
+                            && (r.address.province + r.address.city + r.address.district + r.address.street))
+                            || '我的位置';
+                        done(gcj[0], gcj[1], r.accuracy, addr, 'html5');
+                    } else {
+                        fallbackBrowserLocate(done, fail);
+                    }
+                }, { enableHighAccuracy: true });
+            }
+
+            tryLocate();
         } else {
             fallbackBrowserLocate(done, fail);
         }
@@ -1020,6 +1083,18 @@
     // ---------------------------------------------------------------- 启动
 
     bindEvents();
+
+    // 如果之前手动校正过位置，直接用它，省去每次重校
+    var savedLoc = loadSavedLocation();
+    if (savedLoc) {
+        state.lat = savedLoc.lat;
+        state.lng = savedLoc.lng;
+        state.myLat = savedLoc.lat;
+        state.myLng = savedLoc.lng;
+        state.locationName = savedLoc.name || '上次的位置';
+        $('addrSearch').value = state.locationName;
+    }
+
     refresh();
 
     // 地图是渐进增强：先让雷达图渲染出来，再后台尝试加载百度地图接管左侧视图
