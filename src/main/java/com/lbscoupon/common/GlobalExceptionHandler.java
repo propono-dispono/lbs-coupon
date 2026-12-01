@@ -9,6 +9,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.stream.Collectors;
@@ -58,6 +59,21 @@ public class GlobalExceptionHandler {
     }
 
     /** 兜底：非预期异常一律 500，日志里打完整堆栈，但响应里绝不带细节 */
+    /**
+     * 静态资源不存在。
+     *
+     * <p>【为什么要单独处理】最典型的是浏览器自动请求的 /favicon.ico。
+     * 它会被下面的兜底处理器接住，然后打一整段 ERROR 堆栈——但这不是错误，
+     * 只是浏览器在要一个我们没提供的图标。结果是启动后日志被 favicon 的堆栈刷满，
+     * 真正的问题反而看不见。这里降级为 debug，并返回语义正确的 404。</p>
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Result<Void>> handleNoResource(NoResourceFoundException ex,
+                                                         HttpServletRequest request) {
+        log.debug("静态资源不存在 {} {}", request.getMethod(), request.getRequestURI());
+        return ResponseEntity.status(404).body(Result.fail(ErrorCode.NOT_FOUND));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Result<Void>> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("未处理异常 {} {}", request.getMethod(), request.getRequestURI(), ex);

@@ -62,6 +62,24 @@ cp README.md "$STAGE/README.md" 2>/dev/null || true
 mkdir -p "$STAGE/docs"
 cp docs/*.md "$STAGE/docs/" 2>/dev/null || true
 
+# ---------------------------------------------------------------
+# 版本标记：让「我下的是新包还是旧包」这件事一眼可辨。
+# 之前因为无法分辨，出现过「改了代码、传了包、结果还在测旧包」的反复。
+# 用 GBK 写，Windows 记事本双击可直接读。
+# ---------------------------------------------------------------
+GIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+BUILD_TIME="$(date '+%Y-%m-%d %H:%M:%S')"
+{
+  echo "构建时间：$BUILD_TIME"
+  echo "Git 提交：$GIT_SHA"
+  echo "Git 分支：$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+  echo ""
+  echo "如何确认自己用的是最新包："
+  echo "  1. 看根目录有没有「运行说明.txt」和「start.sh」"
+  echo "  2. 用记事本打开 start.bat，第二行附近应出现 chcp 936"
+  echo "  3. 启动后控制台中文应正常显示，且不再刷 favicon 的报错堆栈"
+} | iconv -f UTF-8 -t GBK > "$STAGE/版本信息.txt" 2>/dev/null || true
+
 echo "==> 5/5 压缩"
 # 【为什么不用 tar -a】Windows 上的 bsdtar 对「按扩展名自动选格式」支持不稳定，
 # 实测会产出「内容是 tar、扩展名却是 .zip」的假包：tar 自己解得开，

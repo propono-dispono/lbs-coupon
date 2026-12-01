@@ -1,6 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+rem 强制控制台代码页为 GBK，与下面 JVM 的 file.encoding=GBK 对齐
+chcp 936 >nul 2>&1
 
 echo.
 echo  ==========================================================
