@@ -1,0 +1,73 @@
+server:
+  port: ${PORT:8080}
+  # 【为什么绑 127.0.0.1】只监听回环地址，Windows 首次运行时不会弹「是否允许程序访问网络」的防火墙提示。
+  # 面试官双击启动时少一个对话框，就少一次卡住的可能。
+  address: ${HOST:127.0.0.1}
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: lbs-coupon
+
+  datasource:
+    # 【为什么用 file 模式】数据落在项目目录下的 data/ 里，删文件夹即卸载；
+    # MODE=MySQL 让 H2 兼容 MySQL 的大多数语法，方便以后切到真实 MySQL。
+    # DB_CLOSE_ON_EXIT=FALSE：JVM 关闭时不销毁数据库，下次启动数据还在。
+    url: jdbc:h2:file:./data/lbs;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+    hikari:
+      # 单机演示，连接池不用开大，省内存
+      maximum-pool-size: 8
+      minimum-idle: 2
+
+  sql:
+    init:
+      # always：每次启动都跑 schema.sql。
+      # 【为什么只跑建表、不跑数据】建表脚本写成了 IF NOT EXISTS，重复执行无副作用；
+      # 而演示数据不能每次启动都重灌——否则面试官领过的券、改过的库存重启就没了。
+      # 灌数据交给 DemoDataInitializer，它自己判断「门店表为空」时才执行。
+      mode: always
+      schema-locations: classpath:sql/schema.sql
+      encoding: UTF-8
+
+  h2:
+    console:
+      # 演示环境不开控制台：它默认无鉴权，开着等于给了个改库的后门
+      enabled: false
+
+  mvc:
+    format:
+      date-time: yyyy-MM-dd HH:mm:ss
+
+mybatis-plus:
+  configuration:
+    # 下划线字段自动映射到驼峰属性（created_at -> createdAt）
+    map-underscore-to-camel-case: true
+    # 开发时可打开看 SQL，生产会刷屏，用日志级别控制
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+
+app:
+  # 管理端令牌：请求头 X-Admin-Token 必须与之相等
+  admin-token: ${ADMIN_TOKEN:dev-admin-token-change-me}
+  # 默认与最大检索半径（公里）
+  default-radius-km: ${DEFAULT_RADIUS_KM:5}
+  max-radius-km: ${MAX_RADIUS_KM:20}
+  # 启动完成后是否自动打开浏览器（本地演示为 true，服务器部署要关掉）
+  open-browser: ${OPEN_BROWSER:true}
+
+logging:
+  level:
+    root: INFO
+    com.lbscoupon: INFO
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

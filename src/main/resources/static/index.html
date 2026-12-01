@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>附近领券 · 星际咖啡</title>
+    <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="brand-mark">
+        <span class="logo">SC</span>
+        <span>星际咖啡 · 附近领券</span>
+    </div>
+    <div class="spacer"></div>
+
+    <div class="loc-bar">
+        <span class="dot"></span>
+        <select id="presetSelect" title="切换到不同位置，观察附近券的变化">
+            <option value="23.1245,113.3615">棠下村（默认）</option>
+            <option value="23.1292,113.3696">天河公园（约 1 公里）</option>
+            <option value="23.1189,113.3232">珠江新城（约 4 公里，边界）</option>
+            <option value="23.1902,113.4003">龙洞（约 8.3 公里，圈外）</option>
+            <option value="23.0085,113.3480">番禺万博（约 12.9 公里，圈外）</option>
+        </select>
+    </div>
+    <button class="btn-ghost" id="btnLocate" title="使用浏览器定位">◎ 我的位置</button>
+</header>
+
+<main class="layout">
+
+    <section class="panel">
+        <h2 class="panel-title">距离雷达</h2>
+        <p class="panel-sub" id="radarSub">以当前位置为圆心，半径 5 公里</p>
+        <div class="radar-wrap">
+            <div id="radar"></div>
+        </div>
+        <div class="radar-legend">
+            <span><i style="background:#0f766e"></i>我</span>
+            <span><i style="background:#dc2626"></i>有可领券的门店</span>
+            <span><i style="background:#9ca3af"></i>无券门店</span>
+        </div>
+    </section>
+
+    <section>
+        <div class="panel" style="margin-bottom:16px;display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+            <div style="font-size:13px;color:var(--text-sub)">
+                当前坐标 <b id="coordText" style="color:var(--text)">-</b>
+            </div>
+            <div style="font-size:13px;color:var(--text-sub)">
+                5 公里内 <b id="statStores" style="color:var(--brand);font-size:16px">0</b> 家门店 ·
+                可领 <b id="statCoupons" style="color:var(--coupon-red);font-size:16px">0</b> 张券
+            </div>
+        </div>
+
+        <div class="coupon-list" id="couponList"></div>
+    </section>
+
+</main>
+
+<!-- 券详情弹层 -->
+<div class="modal-mask" id="modal">
+    <div class="modal">
+        <div class="modal-head">
+            <h3 id="modalTitle">券详情</h3>
+            <button class="modal-close" id="modalClose">×</button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-foot">
+            <button class="btn btn-plain" id="modalCancel">关闭</button>
+            <button class="btn btn-primary" id="modalClaim">立即领取</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>

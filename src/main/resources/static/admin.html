@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>运营后台 · 星际咖啡</title>
+    <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="brand-mark">
+        <span class="logo">SC</span>
+        <span>运营后台</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="token-bar">
+        <input id="tokenInput" placeholder="管理令牌 X-Admin-Token" autocomplete="off">
+        <button class="btn-ghost" id="btnToken">连接</button>
+        <span class="token-state" id="tokenState">未连接</span>
+    </div>
+    <a class="btn-ghost" href="/" style="text-decoration:none">← 返回消费者端</a>
+</header>
+
+<div class="admin-shell">
+    <aside class="side">
+        <div class="side-item active" data-tab="coupons">
+            <span>优惠券</span><span class="badge" id="badgeCoupons">0</span>
+        </div>
+        <div class="side-item" data-tab="stores">
+            <span>门店</span><span class="badge" id="badgeStores">0</span>
+        </div>
+        <div class="side-item" data-tab="products">
+            <span>商品</span><span class="badge" id="badgeProducts">0</span>
+        </div>
+    </aside>
+
+    <main class="content">
+        <div class="content-head">
+            <h2 id="pageTitle">优惠券</h2>
+            <span style="font-size:12.5px;color:var(--text-mute)" id="pageHint"></span>
+            <div class="spacer"></div>
+            <button class="btn btn-primary btn-sm" id="btnCreate">+ 新增</button>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead id="tableHead"></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<!-- 通用弹层 -->
+<div class="modal-mask" id="modal">
+    <div class="modal wide">
+        <div class="modal-head">
+            <h3 id="modalTitle">编辑</h3>
+            <button class="modal-close" id="modalClose">×</button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-foot">
+            <button class="btn btn-plain" id="modalCancel">取消</button>
+            <button class="btn btn-primary" id="modalSave">保存</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/admin.js"></script>
+</body>
+</html>

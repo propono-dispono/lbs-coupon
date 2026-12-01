@@ -1,0 +1,575 @@
+/* ==========================================================
+   全局样式。不引入任何 UI 框架，原因是：面试官的电脑可能连不上 CDN，
+   一个加载失败的 <link> 就会让整个页面变成白底黑字的裸 HTML。
+   纯手写 CSS 只有 300 行，换来的是「打开就一定有样式」。
+   ========================================================== */
+
+:root {
+    --brand: #0f766e;
+    --brand-light: #14b8a6;
+    --brand-dark: #115e59;
+    --coupon-red: #dc2626;
+    --amber: #d97706;
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --text: #1f2937;
+    --text-sub: #6b7280;
+    --text-mute: #9ca3af;
+    --border: #e5e7eb;
+    --radius: 12px;
+    --shadow: 0 1px 3px rgba(0, 0, 0, .06), 0 4px 16px rgba(0, 0, 0, .04);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+}
+
+button {
+    font-family: inherit;
+    font-size: inherit;
+    cursor: pointer;
+    border: none;
+    background: none;
+}
+
+/* ---------- 顶部栏 ---------- */
+.topbar {
+    background: linear-gradient(135deg, var(--brand-dark), var(--brand) 60%, var(--brand-light));
+    color: #fff;
+    padding: 18px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.brand-mark {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: .5px;
+}
+
+.brand-mark .logo {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .18);
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .5px;
+}
+
+.topbar .spacer {
+    flex: 1;
+}
+
+.loc-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, .14);
+    padding: 6px 8px 6px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+}
+
+.loc-bar .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 0 3px rgba(74, 222, 128, .25);
+}
+
+.loc-bar select {
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+    max-width: 190px;
+}
+
+.loc-bar select option {
+    color: #111;
+}
+
+.btn-ghost {
+    background: rgba(255, 255, 255, .18);
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    transition: background .2s;
+    white-space: nowrap;
+}
+
+.btn-ghost:hover {
+    background: rgba(255, 255, 255, .3);
+}
+
+.btn-ghost:disabled {
+    opacity: .6;
+    cursor: default;
+}
+
+/* ---------- 主体布局 ---------- */
+.layout {
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 20px;
+    padding: 20px 24px 40px;
+    max-width: 1440px;
+    margin: 0 auto;
+    align-items: start;
+}
+
+@media (max-width: 980px) {
+    .layout {
+        grid-template-columns: 1fr;
+        padding: 16px;
+    }
+}
+
+.panel {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px;
+}
+
+.panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.panel-sub {
+    font-size: 12px;
+    color: var(--text-mute);
+    margin: 0 0 14px;
+}
+
+/* ---------- 距离雷达 ---------- */
+.radar-wrap {
+    position: relative;
+    display: flex;
+    justify-content: center;
+}
+
+.radar-legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--text-sub);
+    margin-top: 10px;
+    justify-content: center;
+}
+
+.radar-legend i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+}
+
+/* ---------- 券列表 ---------- */
+.coupon-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 14px;
+}
+
+.coupon-card {
+    position: relative;
+    display: flex;
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform .16s, box-shadow .16s;
+    border: 1px solid transparent;
+}
+
+.coupon-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .1);
+    border-color: rgba(15, 118, 110, .2);
+}
+
+.coupon-card.disabled {
+    opacity: .6;
+}
+
+/* 左侧券面 */
+.coupon-face {
+    width: 104px;
+    flex-shrink: 0;
+    background: linear-gradient(160deg, #f97316, var(--coupon-red));
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 8px;
+    text-align: center;
+    position: relative;
+}
+
+.coupon-face::after {
+    /* 券面右侧的半圆缺口，做出「撕口」的样子 */
+    content: "";
+    position: absolute;
+    right: -6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--card);
+}
+
+.coupon-face .value {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.2;
+    word-break: break-all;
+}
+
+.coupon-face .type {
+    font-size: 11px;
+    opacity: .9;
+    margin-top: 3px;
+}
+
+/* 右侧信息 */
+.coupon-body {
+    flex: 1;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.coupon-title {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.coupon-meta {
+    font-size: 12px;
+    color: var(--text-sub);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.coupon-foot {
+    margin-top: auto;
+    padding-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.distance-tag {
+    font-size: 12px;
+    color: var(--brand);
+    background: rgba(15, 118, 110, .08);
+    padding: 2px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+.btn-claim {
+    background: var(--coupon-red);
+    color: #fff;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background .2s;
+}
+
+.btn-claim:hover {
+    background: #b91c1c;
+}
+
+.btn-claim:disabled {
+    background: #d1d5db;
+    color: #6b7280;
+    cursor: not-allowed;
+}
+
+.stock-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 6px;
+}
+
+.stock-bar span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--brand-light), var(--brand));
+    border-radius: 2px;
+}
+
+/* ---------- 状态 ---------- */
+.empty {
+    text-align: center;
+    padding: 56px 20px;
+    color: var(--text-mute);
+    grid-column: 1 / -1;
+}
+
+.empty .icon {
+    font-size: 34px;
+    opacity: .4;
+    margin-bottom: 8px;
+}
+
+.loading {
+    text-align: center;
+    padding: 40px;
+    color: var(--text-mute);
+    grid-column: 1 / -1;
+}
+
+.spinner {
+    width: 26px;
+    height: 26px;
+    border: 2.5px solid var(--border);
+    border-top-color: var(--brand);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    margin: 0 auto 10px;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ---------- 弹层 ---------- */
+.modal-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100;
+}
+
+.modal-mask.show {
+    display: flex;
+}
+
+.modal {
+    background: #fff;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 520px;
+    max-height: 86vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .25);
+    animation: pop .18s ease-out;
+}
+
+@keyframes pop {
+    from {
+        transform: scale(.96);
+        opacity: 0;
+    }
+}
+
+.modal-head {
+    padding: 18px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.modal-head h3 {
+    margin: 0;
+    font-size: 16px;
+    flex: 1;
+}
+
+.modal-close {
+    color: var(--text-mute);
+    font-size: 22px;
+    line-height: 1;
+    padding: 0 4px;
+}
+
+.modal-body {
+    padding: 16px 20px;
+}
+
+.modal-foot {
+    padding: 12px 20px 18px;
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+.section-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+    margin: 16px 0 8px;
+    letter-spacing: .4px;
+}
+
+.section-label:first-child {
+    margin-top: 0;
+}
+
+.store-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+
+.store-row .name {
+    font-weight: 500;
+}
+
+.store-row .addr {
+    color: var(--text-mute);
+    font-size: 12px;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.store-row .dist {
+    color: var(--brand);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.chip {
+    display: inline-block;
+    padding: 3px 10px;
+    background: var(--bg);
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--text-sub);
+    margin: 0 6px 6px 0;
+}
+
+.rule-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13px;
+    color: var(--text-sub);
+}
+
+.rule-list li {
+    margin-bottom: 4px;
+}
+
+.btn {
+    padding: 9px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all .18s;
+}
+
+.btn-primary {
+    background: var(--brand);
+    color: #fff;
+}
+
+.btn-primary:hover {
+    background: var(--brand-dark);
+}
+
+.btn-primary:disabled {
+    background: #d1d5db;
+    cursor: not-allowed;
+}
+
+.btn-plain {
+    background: var(--bg);
+    color: var(--text-sub);
+}
+
+.btn-plain:hover {
+    background: var(--border);
+}
+
+/* ---------- 浮层提示 ---------- */
+.toast {
+    position: fixed;
+    top: 24px;
+    left: 50%;
+    transform: translate(-50%, -20px);
+    background: #1f2937;
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all .25s;
+    z-index: 200;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+}
+
+.toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.toast.error {
+    background: var(--coupon-red);
+}
+
+.toast.success {
+    background: #059669;
+}

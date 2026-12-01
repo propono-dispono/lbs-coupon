@@ -1,0 +1,25 @@
+# 构建产物
+target/
+dist/
+
+# 运行时数据（H2 数据库文件）。删掉它就会在下次启动时重新生成演示数据
+data/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# 日志
+*.log
+logs/
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 本地配置覆盖（不要提交真实令牌）
+application-local.yml

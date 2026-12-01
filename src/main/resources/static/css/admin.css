@@ -1,0 +1,313 @@
+/* 管理端专用样式，与消费者端共用 app.css 的变量与基础组件 */
+
+.admin-shell {
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    min-height: calc(100vh - 66px);
+}
+
+@media (max-width: 820px) {
+    .admin-shell {
+        grid-template-columns: 1fr;
+    }
+}
+
+.side {
+    background: #fff;
+    border-right: 1px solid var(--border);
+    padding: 16px 12px;
+}
+
+.side-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 14px;
+    border-radius: 9px;
+    color: var(--text-sub);
+    font-size: 14px;
+    cursor: pointer;
+    transition: all .15s;
+    margin-bottom: 4px;
+}
+
+.side-item:hover {
+    background: var(--bg);
+    color: var(--text);
+}
+
+.side-item.active {
+    background: rgba(15, 118, 110, .1);
+    color: var(--brand);
+    font-weight: 600;
+}
+
+.side-item .badge {
+    margin-left: auto;
+    font-size: 11px;
+    background: var(--bg);
+    padding: 1px 7px;
+    border-radius: 999px;
+    color: var(--text-mute);
+}
+
+.side-item.active .badge {
+    background: #fff;
+    color: var(--brand);
+}
+
+.content {
+    padding: 20px 24px 60px;
+    overflow-x: auto;
+}
+
+.content-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.content-head h2 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.content-head .spacer {
+    flex: 1;
+}
+
+.btn-sm {
+    padding: 6px 14px;
+    font-size: 13px;
+    border-radius: 7px;
+}
+
+/* ---------- 表格 ---------- */
+.table-wrap {
+    background: #fff;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+th {
+    text-align: left;
+    padding: 11px 14px;
+    background: #fafbfc;
+    color: var(--text-sub);
+    font-weight: 600;
+    font-size: 12px;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+}
+
+td {
+    padding: 11px 14px;
+    border-bottom: 1px solid #f3f4f6;
+    vertical-align: middle;
+}
+
+tr:last-child td {
+    border-bottom: none;
+}
+
+tr:hover td {
+    background: #fafbfc;
+}
+
+.num {
+    font-variant-numeric: tabular-nums;
+}
+
+.tag {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 5px;
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+
+.tag-green {
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.tag-gray {
+    background: #f3f4f6;
+    color: #6b7280;
+}
+
+.tag-red {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.tag-amber {
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.tag-blue {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.link-btn {
+    color: var(--brand);
+    font-size: 12.5px;
+    padding: 2px 6px;
+    border-radius: 5px;
+}
+
+.link-btn:hover {
+    background: rgba(15, 118, 110, .08);
+}
+
+.link-btn.danger {
+    color: #dc2626;
+}
+
+.link-btn.danger:hover {
+    background: rgba(220, 38, 38, .08);
+}
+
+/* ---------- 表单 ---------- */
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+.form-grid .full {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 620px) {
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.field label {
+    font-size: 12.5px;
+    color: var(--text-sub);
+    font-weight: 500;
+}
+
+.field input,
+.field select,
+.field textarea {
+    padding: 8px 11px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+    background: #fff;
+    color: var(--text);
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+    border-color: var(--brand-light);
+    box-shadow: 0 0 0 3px rgba(20, 184, 166, .12);
+}
+
+.field textarea {
+    resize: vertical;
+    min-height: 58px;
+}
+
+.field .hint {
+    font-size: 11.5px;
+    color: var(--text-mute);
+}
+
+.check-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 7px;
+    max-height: 190px;
+    overflow-y: auto;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #fafbfc;
+}
+
+.check-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.check-item:hover {
+    background: #fff;
+}
+
+.check-item input {
+    margin: 0;
+    accent-color: var(--brand);
+}
+
+.modal.wide {
+    max-width: 680px;
+}
+
+.token-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+}
+
+.token-bar input {
+    width: 230px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .35);
+    background: rgba(255, 255, 255, .16);
+    color: #fff;
+    font-size: 12.5px;
+    outline: none;
+}
+
+.token-bar input::placeholder {
+    color: rgba(255, 255, 255, .6);
+}
+
+.token-state {
+    font-size: 12px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .2);
+    white-space: nowrap;
+}
+
+.token-state.ok {
+    background: #059669;
+}
+
+.token-state.bad {
+    background: #dc2626;
+}

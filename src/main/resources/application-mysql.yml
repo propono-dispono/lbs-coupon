@@ -1,0 +1,27 @@
+# 生产环境示例：切换到真实 MySQL 时使用
+# 启动方式：java -jar app.jar --spring.profiles.active=mysql
+#
+# 【为什么不默认用它】MySQL 是独立服务，面试官本地得先装、建库、导数据，
+# 与「本地可运行、零配置」的要求冲突。所以默认走 H2 文件模式，
+# MySQL 只在真实部署时启用——代码一行不用改，只换 profile。
+
+server:
+  address: 0.0.0.0
+
+spring:
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:lbs_coupon}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${DB_USER:lbs}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+
+  sql:
+    init:
+      # MySQL 环境下不自动建表和灌数据，由 DBA 或迁移脚本负责
+      mode: never
+
+app:
+  open-browser: false

@@ -1,0 +1,22 @@
+[Unit]
+Description=LBS Coupon Demo (Spring Boot)
+After=network.target
+
+[Service]
+Type=simple
+# 用随包附带的 JRE，服务器上不必额外安装 JDK
+WorkingDirectory=/opt/lbs-coupon
+ExecStart=/opt/lbs-coupon/runtime/bin/java -jar /opt/lbs-coupon/app.jar \
+  --server.port=8080 \
+  --server.address=127.0.0.1 \
+  --app.open-browser=false \
+  --app.admin-token=CHANGE_ME_TO_A_LONG_RANDOM_TOKEN
+# 崩溃自动拉起。【为什么】演示期间没有人盯着服务器，进程挂了要自愈
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:/var/log/lbs-coupon/app.log
+StandardError=append:/var/log/lbs-coupon/error.log
+
+# 仅绑定回环地址，由 Nginx 反向代理对外，数据库文件不对公网暴露
+[Install]
+WantedBy=multi-user.target

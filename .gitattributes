@@ -1,0 +1,18 @@
+# 统一换行符，避免 Windows 上提交后 shell 脚本变成 CRLF 导致在 Linux/Mac 上跑不起来
+* text=auto eol=lf
+
+# Windows 批处理必须是 CRLF，否则 cmd 解析会出错
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Maven Wrapper 是 shell 脚本，必须保持 LF
+mvnw text eol=lf
+scripts/*.sh text eol=lf
+deploy/*.sh text eol=lf
+
+# 二进制文件不做换行符转换
+*.jar binary
+*.zip binary
+*.mv.db binary
+*.png binary
+*.jpg binary
