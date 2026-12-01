@@ -54,14 +54,46 @@ mkdir -p "$STAGE/docs"
 cp docs/*.md "$STAGE/docs/" 2>/dev/null || true
 
 echo "==> 5/5 压缩"
-cd "$STAGE"
-if command -v zip >/dev/null 2>&1; then
-  zip -qr "$DIST/lbs-coupon-win-x64.zip" .
+# 【为什么不用 tar -a】Windows 上的 bsdtar 对「按扩展名自动选格式」支持不稳定，
+# 实测会产出「内容是 tar、扩展名却是 .zip」的假包：tar 自己解得开，
+# 但 Windows 资源管理器双击打不开，用户会以为文件损坏。
+# Python 的 zipfile 确定性写 ZIP，并会自动给中文文件名打 UTF-8 标记位。
+rm -rf "$STAGE/data"   # 演示数据不打进包，首次启动由程序自动生成
+
+ZIP_OUT="$DIST/lbs-coupon-win-x64.zip"
+PYBIN="$(command -v python || command -v python3 || true)"
+
+if [ -n "$PYBIN" ]; then
+  "$PYBIN" - "$STAGE" "$ZIP_OUT" <<'PYEOF'
+import sys, os, zipfile
+stage, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+    for root, dirs, files in os.walk(stage):
+        dirs[:] = [d for d in dirs if d != 'data']
+        for f in files:
+            full = os.path.join(root, f)
+            z.write(full, os.path.relpath(full, stage).replace(os.sep, '/'))
+print('zip 已生成')
+PYEOF
+elif command -v zip >/dev/null 2>&1; then
+  (cd "$STAGE" && zip -qr "$ZIP_OUT" .)
 else
-  # Git Bash 里通常没有 zip，用 PowerShell 的 Compress-Archive 兜底
-  powershell -NoProfile -Command \
-    "Compress-Archive -Path '$STAGE/*' -DestinationPath '$DIST/lbs-coupon-win-x64.zip' -Force"
+  echo "既没有 python 也没有 zip，无法打包"; exit 1
 fi
+
+# 打完立即自检：文件头必须是 PK，否则说明打成了别的格式
+"$PYBIN" -c "
+import zipfile, sys, os
+p = sys.argv[1]
+head = open(p, 'rb').read(4)
+if head != b'PK\x03\x04':
+    print('打包失败：文件头不是 ZIP，实际是', head.hex()); sys.exit(1)
+z = zipfile.ZipFile(p)
+bad = z.testzip()
+if bad is not None:
+    print('打包失败：CRC 不通过 ->', bad); sys.exit(1)
+print('自检通过：ZIP 格式正常，%d 个文件，%.1f MB' % (len(z.namelist()), os.path.getsize(p)/1024/1024))
+" "$ZIP_OUT"
 
 cd "$ROOT"
 echo
