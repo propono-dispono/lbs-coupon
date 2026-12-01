@@ -127,3 +127,15 @@ CREATE TABLE IF NOT EXISTS coupon_claim
 -- 这里只为「每人限领 1 张」的默认场景提供强约束，限领多张的靠服务层事务内 count 校验。
 CREATE INDEX IF NOT EXISTS idx_claim_coupon_user ON coupon_claim (coupon_id, user_id);
 CREATE INDEX IF NOT EXISTS idx_claim_user ON coupon_claim (user_id, claimed_at);
+
+-- ================================================================
+-- 增量字段（表已存在时用 ALTER，H2 支持 IF NOT EXISTS）
+-- ================================================================
+
+-- 营业时间：决定「现在去这家店能不能用券」，是门店信息里最有价值的一条。
+-- 用 "HH:mm-HH:mm" 的字符串存，而不是拆成 open_time/close_time 两列，
+-- 是因为绝大多数门店一天只有一个连续时段，拆表反而多一次 JOIN。
+ALTER TABLE store ADD COLUMN IF NOT EXISTS business_hours VARCHAR(50) DEFAULT '08:00-22:00';
+
+-- 门店简介：列表里给用户一个「这家店是干嘛的」的补充
+ALTER TABLE store ADD COLUMN IF NOT EXISTS intro VARCHAR(200);

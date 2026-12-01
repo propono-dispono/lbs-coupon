@@ -36,6 +36,12 @@ public class Store {
 
     private String phone;
 
+    /** 营业时间，格式 "HH:mm-HH:mm"，如 "07:00-22:00" */
+    private String businessHours;
+
+    /** 门店简介 */
+    private String intro;
+
     /** 1 营业中 / 0 停业。停业门店不参与附近发券 */
     private Integer status;
 

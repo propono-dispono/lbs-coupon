@@ -38,6 +38,12 @@ public class NearbyCouponVO {
     private LocalDateTime startAt;
     private LocalDateTime endAt;
 
+    /** 距过期还有几天。0 = 今天到期，null = 无结束时间 */
+    private Long daysLeft;
+
+    /** 有效期文案，如「剩 15 天」「今天到期」，前端直接渲染 */
+    private String validLabel;
+
     private Integer totalStock;
     private Integer claimedCount;
     private Integer remainingStock;

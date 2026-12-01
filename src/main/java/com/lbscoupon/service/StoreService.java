@@ -6,16 +6,25 @@ import com.lbscoupon.config.AppProperties;
 import com.lbscoupon.domain.entity.Store;
 import com.lbscoupon.domain.mapper.StoreMapper;
 import com.lbscoupon.dto.response.StoreDistanceVO;
+import com.lbscoupon.geo.GeoSearchStrategy;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.util.Comparator;
+import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
- * 门店检索。LBS 的两步法就落在这里。
+ * 门店检索。
+ *
+ * <p>距离筛选本身交给 {@link GeoSearchStrategy}：
+ * 默认走内存策略（查库 + 球面精算），切到 redis 模式则走 GEOSEARCH。
+ * 这个类只负责「拿到 id 与距离之后，把门店详情补齐、把营业状态算出来」。</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -25,40 +34,40 @@ public class StoreService {
 
     private final StoreMapper storeMapper;
     private final AppProperties appProperties;
+    private final GeoSearchStrategy geoStrategy;
 
     /**
      * 查询半径内的门店，按距离升序。
      *
-     * <p>【执行过程，以棠下 (23.1245, 113.3615)、半径 5km 为例】</p>
-     * <ol>
-     *   <li>算出包围盒：纬度 [23.0791, 23.1699]、经度 [113.3134, 113.4096]；</li>
-     *   <li>SQL 用 BETWEEN 命中 (lat,lng) 索引，只捞出落在这个矩形里的门店；</li>
-     *   <li>逐家算 Haversine 距离，把矩形四角那些「直线超出 5km」的剔掉——
-     *       这一步不能省，矩形面积比内切圆大 27%，不筛就会多出几家实际很远的店；</li>
-     *   <li>按距离升序返回，最近的排第一。</li>
-     * </ol>
+     * <p>【调用链】{@code GeoSearchStrategy.search} 只返回「门店 id + 距离」，
+     * 这里再用一次 {@code selectBatchIds} 把详情补齐——固定 1 次 SQL，
+     * 不是每家门店查一次。无论用内存策略还是 Redis 策略，这个上层逻辑都一样。</p>
      */
     public List<StoreDistanceVO> findNearby(double lat, double lng, Double radiusKm) {
         double radius = normalizeRadius(radiusKm);
-        GeoUtils.BoundingBox box = GeoUtils.boundingBox(lat, lng, radius);
 
-        List<Store> candidates = storeMapper.selectInBoundingBox(
-                box.getMinLat(), box.getMaxLat(), box.getMinLng(), box.getMaxLng());
+        List<GeoSearchStrategy.NearbyStore> nearby = geoStrategy.search(lat, lng, radius);
+        if (nearby.isEmpty()) {
+            return List.of();
+        }
 
-        double radiusMeters = radius * 1000;
-        List<StoreDistanceVO> result = candidates.stream()
-                .map(store -> {
-                    double distance = GeoUtils.distanceMeters(lat, lng, store.getLat(), store.getLng());
-                    return new StoreDistanceVO(store.getId(), store.getName(), store.getAddress(),
-                            store.getLat(), store.getLng(), distance, GeoUtils.formatDistance(distance));
-                })
-                // 球面精算：包围盒里多捞进来的超距门店在这里剔除
-                .filter(vo -> vo.getDistanceMeters() <= radiusMeters)
-                .sorted(Comparator.comparingDouble(StoreDistanceVO::getDistanceMeters))
-                .toList();
+        // 一次 IN 查询补齐门店详情
+        List<Long> ids = nearby.stream().map(GeoSearchStrategy.NearbyStore::storeId).toList();
+        Map<Long, Store> storeMap = storeMapper.selectBatchIds(ids).stream()
+                .collect(Collectors.toMap(Store::getId, Function.identity(), (a, b) -> a));
 
-        log.debug("LBS 查询 中心=({},{}) 半径={}km 候选={} 命中={}", lat, lng, radius,
-                candidates.size(), result.size());
+        List<StoreDistanceVO> result = new ArrayList<>(nearby.size());
+        for (GeoSearchStrategy.NearbyStore n : nearby) {
+            Store s = storeMap.get(n.storeId());
+            // Redis 索引里可能残留已删除的门店，跳过而不是报错
+            if (s == null) {
+                continue;
+            }
+            result.add(toVO(s, n.distanceMeters()));
+        }
+
+        log.debug("LBS 查询 中心=({},{}) 半径={}km 策略={} 命中={}",
+                lat, lng, radius, geoStrategy.mode(), result.size());
         return result;
     }
 
@@ -78,19 +87,14 @@ public class StoreService {
     /**
      * 按关键词搜索门店（名称 / 地址 / 城市任一命中）。
      *
-     * <p>【为什么不用地图厂商的 POI 搜索】接入高德/腾讯的输入提示 API 需要申请 Key，
-     * 而这份作业的定位场景是「找到一家有券的门店」，门店数据本来就在我们自己的库里。
-     * 直接在本地做模糊匹配零依赖、零延迟，也不会因为 Key 失效或配额用尽而演示失败。</p>
-     *
-     * <p>示例：关键词「大学城」→ 命中「广工大学城店」「大学城北店」「大学城南店」；
-     * 关键词「天河」→ 命中所有地址含「天河区」的门店。</p>
+     * <p>只做本地模糊匹配，不调地图厂商的 POI 接口：门店本来就在自己库里，
+     * 零依赖、零延迟，也不会因为 Key 失效导致搜索不可用。</p>
      */
     public List<StoreDistanceVO> search(String keyword) {
         if (keyword == null || keyword.trim().isEmpty()) {
             return List.of();
         }
         String kw = keyword.trim();
-        // like 走 MyBatis 的预编译参数，不存在拼接注入
         List<Store> matched = storeMapper.selectList(new LambdaQueryWrapper<Store>()
                 .eq(Store::getStatus, 1)
                 .and(w -> w.like(Store::getName, kw)
@@ -99,25 +103,81 @@ public class StoreService {
                 .orderByAsc(Store::getId)
                 .last("LIMIT 20"));
 
-        return matched.stream()
-                .map(s -> new StoreDistanceVO(s.getId(), s.getName(), s.getAddress(),
-                        s.getLat(), s.getLng(), null, null))
-                .toList();
+        return matched.stream().map(s -> toVO(s, null)).toList();
     }
 
     /**
      * 按 id 批量查门店，不带距离（用于「券详情不带定位」和「我的券」）。
-     *
-     * <p>距离字段留 null，前端就不显示「距你多远」——因为确实不知道用户在哪，
-     * 编一个假距离比不显示更糟。</p>
      */
     public List<StoreDistanceVO> findByIds(java.util.Collection<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return List.of();
         }
         return storeMapper.selectBatchIds(ids).stream()
-                .map(s -> new StoreDistanceVO(s.getId(), s.getName(), s.getAddress(),
-                        s.getLat(), s.getLng(), null, null))
+                .map(s -> toVO(s, null))
                 .toList();
+    }
+
+    /** 门店详情（单店），管理端与消费者端共用 */
+    public StoreDistanceVO findOne(Long id, Double lat, Double lng) {
+        Store s = storeMapper.selectById(id);
+        if (s == null) {
+            return null;
+        }
+        Double distance = (lat != null && lng != null)
+                ? GeoUtils.distanceMeters(lat, lng, s.getLat(), s.getLng())
+                : null;
+        return toVO(s, distance);
+    }
+
+    /**
+     * 实体转 VO，统一补齐营业时间与营业状态。
+     *
+     * <p>【为什么把「是否营业中」算在服务端】前端算也行，但那样每个端（H5/小程序/App）
+     * 都要各写一遍时间段解析，还容易因为时区不同而错。放服务端只写一次。</p>
+     */
+    private StoreDistanceVO toVO(Store s, Double distanceMeters) {
+        StoreDistanceVO vo = new StoreDistanceVO();
+        vo.setId(s.getId());
+        vo.setName(s.getName());
+        vo.setAddress(s.getAddress());
+        vo.setLat(s.getLat());
+        vo.setLng(s.getLng());
+        vo.setPhone(s.getPhone());
+        vo.setBusinessHours(s.getBusinessHours());
+        vo.setOpenNow(isOpenNow(s.getBusinessHours()));
+        vo.setIntro(s.getIntro());
+        vo.setDistanceMeters(distanceMeters);
+        vo.setDistanceText(distanceMeters == null ? null : GeoUtils.formatDistance(distanceMeters));
+        return vo;
+    }
+
+    /**
+     * 判断此刻是否在营业时间内。
+     *
+     * <p>支持两种写法："07:00-22:00"（当日）与 "22:00-02:00"（跨天）。
+     * 跨天的情况不能只比较 {@code now >= open && now <= close}，那样深夜会误判成打烊。</p>
+     */
+    static boolean isOpenNow(String businessHours) {
+        if (businessHours == null || businessHours.isBlank()) {
+            return true; // 没配置就当作全天营业，不阻塞用户
+        }
+        try {
+            String[] parts = businessHours.trim().split("-");
+            if (parts.length != 2) {
+                return true;
+            }
+            LocalTime open = LocalTime.parse(parts[0].trim());
+            LocalTime close = LocalTime.parse(parts[1].trim());
+            LocalTime now = LocalTime.now();
+
+            if (!close.isBefore(open)) {
+                return !now.isBefore(open) && !now.isAfter(close);
+            }
+            // 跨天：如 22:00-02:00，现在只要 >= 22:00 或 <= 02:00 都算营业
+            return !now.isBefore(open) || !now.isAfter(close);
+        } catch (Exception ex) {
+            return true;
+        }
     }
 }

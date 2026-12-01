@@ -175,6 +175,15 @@ def main():
     store_id = 0
     store_meta = []   # (id, city_index, name)
     rows = []
+    # 营业时段按门店位置分配：写字楼店早开早关，社区店开得久，商场店开得晚
+    HOURS = ["07:00-21:00", "08:00-22:00", "07:30-22:30", "09:00-21:00", "08:00-23:00"]
+    INTROS = [
+        "精品咖啡与轻食，主打手冲与冷萃",
+        "社区店，提供堂食与外带，支持自提",
+        "写字楼店，早高峰出杯快",
+        "商场店，配甜点与烘焙",
+        "主打生椰系列与季节限定",
+    ]
     for city_idx, (district, data) in enumerate(DISTRICTS):
         for name, lat, lng in data["stores"]:
             store_id += 1
@@ -185,10 +194,12 @@ def main():
                 district_name = "番禺区"
             addr = "广东省%s市%s%s" % (data["city"], district_name, name)
             phone = "0%s-8888-%04d" % ("20" if data["city"] == "广州" else "755", store_id)
-            rows.append("(%d, '%s', '星际咖啡', '%s', '%s', %.7f, %.7f, '%s', 1)"
-                        % (store_id, name, addr, data["city"], jlat, jlng, phone))
+            hours = random.choice(HOURS)
+            intro = random.choice(INTROS)
+            rows.append("(%d, '%s', '星际咖啡', '%s', '%s', %.7f, %.7f, '%s', '%s', '%s', 1)"
+                        % (store_id, name, addr, data["city"], jlat, jlng, phone, hours, intro))
             store_meta.append((store_id, city_idx, name))
-    w("INSERT INTO store (id, name, brand, address, city, lat, lng, phone, status) VALUES")
+    w("INSERT INTO store (id, name, brand, address, city, lat, lng, phone, business_hours, intro, status) VALUES")
     w(",\n".join("    " + r for r in rows) + ";")
     w("")
 

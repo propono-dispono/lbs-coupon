@@ -40,6 +40,17 @@ spring:
       # 演示环境不开控制台：它默认无鉴权，开着等于给了个改库的后门
       enabled: false
 
+  # Redis 只在 geo.mode=redis 时才会真正被连接（Lettuce 是懒连接）
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+
   mvc:
     format:
       date-time: yyyy-MM-dd HH:mm:ss
@@ -67,6 +78,10 @@ app:
   max-radius-km: ${MAX_RADIUS_KM:20}
   # 启动完成后是否自动打开浏览器（本地演示为 true，服务器部署要关掉）
   open-browser: ${OPEN_BROWSER:true}
+
+  # 距离筛选策略：memory（默认，查库+球面精算，零依赖）| redis（GEOSEARCH）
+  geo:
+    mode: ${GEO_MODE:memory}
 
 logging:
   level:

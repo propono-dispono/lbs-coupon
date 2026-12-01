@@ -491,6 +491,18 @@
             var pct = c.totalStock > 0 ? Math.max(4, c.remainingStock / c.totalStock * 100) : 0;
             var disabled = c.claimable ? '' : ' disabled';
             var cardCls = c.claimable ? 'coupon-card' : 'coupon-card disabled';
+
+            // 最近一家可用门店：营业状态决定「现在去能不能用」，是卡片上最有价值的一条
+            var nearest = (c.availableStores || [])[0] || {};
+            var openBadge = nearest.openNow === false
+                ? '<span class="badge badge-closed">已打烊</span>'
+                : (nearest.openNow === true ? '<span class="badge badge-open">营业中</span>' : '');
+
+            var limitText = '剩 ' + c.remainingStock + ' 张 · 限领 ' + (c.perUserLimit || 1) + ' 张';
+            if (c.claimedByMe > 0) {
+                limitText += '（已领 ' + c.claimedByMe + '）';
+            }
+
             return ''
                 + '<div class="' + cardCls + '" data-id="' + c.id + '">'
                 + '  <div class="coupon-face">'
@@ -499,12 +511,18 @@
                 + '  </div>'
                 + '  <div class="coupon-body">'
                 + '    <div class="coupon-title">' + esc(c.title) + '</div>'
-                + '    <div class="coupon-meta">' + esc(c.scopeLabel)
-                + '      <span style="color:#d1d5db">|</span> 还剩 ' + c.remainingStock + ' 张</div>'
+                + '    <div class="coupon-badges">'
+                + '      <span class="badge">' + esc(c.scopeLabel) + '</span>'
+                + (c.validLabel ? '<span class="badge badge-valid">' + esc(c.validLabel) + '</span>' : '')
+                + openBadge
+                + '    </div>'
+                + '    <div class="coupon-line">'
+                + '      <span class="store-name">' + esc(c.nearestStoreName || '附近门店') + '</span>'
+                + '      <span class="dist">' + esc(c.nearestDistanceText || '') + '</span>'
+                + '    </div>'
+                + '    <div class="coupon-line sub">' + limitText + '</div>'
                 + '    <div class="stock-bar"><span style="width:' + pct.toFixed(0) + '%"></span></div>'
                 + '    <div class="coupon-foot">'
-                + '      <span class="distance-tag">' + esc(c.nearestStoreName) + ' '
-                + esc(c.nearestDistanceText) + '</span>'
                 + '      <button class="btn-claim" data-claim="' + c.id + '"' + disabled + '>'
                 + (c.claimable ? '立即领取' : esc(c.unclaimableReason || '不可领'))
                 + '      </button>'
@@ -528,10 +546,15 @@
         $('modalTitle').textContent = coupon.title;
 
         var storesHtml = (coupon.availableStores || []).map(function (s) {
+            var openTag = s.openNow === false
+                ? '<span class="badge badge-closed">已打烊</span>'
+                : (s.openNow === true ? '<span class="badge badge-open">营业中</span>' : '');
             return '<div class="store-row">'
                 + '<div style="min-width:0;flex:1">'
-                + '  <div class="name">' + esc(s.name) + '</div>'
+                + '  <div class="name">' + esc(s.name) + ' ' + openTag + '</div>'
                 + '  <div class="addr">' + esc(s.address) + '</div>'
+                + '  <div class="addr">营业时间 ' + esc(s.businessHours || '全天')
+                + (s.phone ? ' · ' + esc(s.phone) : '') + '</div>'
                 + '</div>'
                 + '<span class="dist">' + esc(s.distanceText || '') + '</span>'
                 + '</div>';
@@ -546,7 +569,9 @@
             + '</div>'
             + '<div class="section-label">有效期</div>'
             + '<div style="font-size:13px;color:#6b7280">' + fmtTime(coupon.startAt)
-            + ' 至 ' + fmtTime(coupon.endAt) + '</div>';
+            + ' 至 ' + fmtTime(coupon.endAt)
+            + (coupon.validLabel ? ' <span class="badge badge-valid">' + esc(coupon.validLabel) + '</span>' : '')
+            + '</div>';
 
         if (coupon.products && coupon.products.length) {
             body += '<div class="section-label">适用商品</div><div>';
@@ -570,6 +595,7 @@
         $('modalBody').innerHTML = body;
 
         var btn = $('modalClaim');
+        btn.style.display = '';
         btn.disabled = !coupon.claimable;
         btn.textContent = coupon.claimable ? '立即领取' : (coupon.unclaimableReason || '不可领取');
         $('modal').classList.add('show');
@@ -595,6 +621,8 @@
             toast('领取成功，还剩 ' + res.remainingStock + ' 张', 'success');
             closeModal();
             refresh();
+            // 领完券，顶部的「N 张券」也要跟着变
+            loadProfile();
         }).catch(function (err) {
             toast(err.message, 'error');
         });
@@ -870,10 +898,57 @@
         });
     }
 
+    // ---------------------------------------------------------------- 用户
+
+    /**
+     * 加载当前用户信息。
+     *
+     * 【关于「用户从哪来」】作业要求本地零配置，所以没有做完整登录，
+     * userId 是页面常量。但服务端仍然会校验用户是否存在、把手机号脱敏后再返回，
+     * 不是把前端传什么就存什么——这个边界要守住。
+     */
+    function loadProfile() {
+        api('/api/users/' + USER_ID + '/profile').then(function (u) {
+            $('userAvatar').textContent = (u.nickname || '用').charAt(0);
+            $('userName').textContent = u.nickname + ' · ' + u.unusedCount + ' 张券';
+            $('btnUser').title = u.levelName + ' · 累计领取 ' + u.claimedCount + ' 张';
+        }).catch(function () {
+            $('userName').textContent = '游客';
+        });
+    }
+
+    /** 我的券弹层：复用同一个 modal，只把「领取」按钮藏起来 */
+    function showMyCoupons() {
+        api('/api/users/' + USER_ID + '/coupons').then(function (list) {
+            $('modalTitle').textContent = '我的券（' + list.length + ' 张）';
+
+            var body = list.length
+                ? list.map(function (m) {
+                    return '<div class="my-coupon-row">'
+                        + '<div class="mc-value">' + esc(m.valueLabel) + '</div>'
+                        + '<div class="mc-body">'
+                        + '  <div class="mc-title">' + esc(m.title) + '</div>'
+                        + '  <div class="mc-meta">' + esc(m.storeName || '全门店')
+                        + ' · ' + fmtTime(m.claimedAt) + ' 领取</div>'
+                        + '</div>'
+                        + '<span class="mc-status">' + esc(m.statusLabel || '未使用') + '</span>'
+                        + '</div>';
+                }).join('')
+                : '<div style="text-align:center;padding:36px;color:#9ca3af">还没有领取过优惠券</div>';
+
+            $('modalBody').innerHTML = body;
+            $('modalClaim').style.display = 'none';
+            $('modal').classList.add('show');
+        }).catch(function (err) {
+            toast(err.message, 'error');
+        });
+    }
+
     // ---------------------------------------------------------------- 事件绑定
 
     function bindEvents() {
         $('btnLocate').addEventListener('click', locate);
+        $('btnUser').addEventListener('click', showMyCoupons);
         bindSearch();
 
         // 列表用事件委托：卡片是动态渲染的，逐个绑事件会在每次刷新后丢失
@@ -921,6 +996,7 @@
 
     bindEvents();
     refresh();
+    loadProfile();
 
     // 地图是渐进增强：先让雷达图渲染出来，再后台尝试加载高德接管左侧视图
     loadAMap(function (ok) {

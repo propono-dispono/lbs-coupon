@@ -4,7 +4,6 @@ import com.lbscoupon.common.BusinessException;
 import com.lbscoupon.common.ErrorCode;
 import com.lbscoupon.common.Result;
 import com.lbscoupon.dto.response.CouponDetailVO;
-import com.lbscoupon.dto.response.MyCouponVO;
 import com.lbscoupon.dto.response.NearbyCouponResult;
 import com.lbscoupon.service.CouponService;
 import com.lbscoupon.service.StoreService;
@@ -62,11 +61,8 @@ public class CouponController {
         return Result.ok(couponService.getDetail(id, lat, lng, userId));
     }
 
-    /** 我的券 */
-    @GetMapping("/users/{userId}/coupons")
-    public Result<List<MyCouponVO>> myCoupons(@PathVariable Long userId) {
-        return Result.ok(couponService.findMyCoupons(userId));
-    }
+    // 「我的券」接口已移到 UserController（/api/users/{id}/coupons），
+    // 因为它是用户维度的资源，放在用户控制器下更合理，也避免两个控制器映射同一路径。
 
     /**
      * 附近门店（不限于有券的门店），用于地图打点和「附近门店」列表。

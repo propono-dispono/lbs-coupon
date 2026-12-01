@@ -138,6 +138,38 @@ java -jar app.jar
 | 空间检索 | 包围盒预筛 + Haversine 精算 | 详见 `docs/设计方案.md` |
 | 前端 | 原生 HTML/CSS/JS，零依赖 | 不引 CDN，内网也不会白屏 |
 
+
+### 距离筛选的两种实现（默认零依赖，可切 Redis）
+
+| 模式 | 实现 | 依赖 | 适合 |
+|---|---|---|---|
+| `memory`（默认） | 数据库包围盒预筛 + 应用层 Haversine | 无 | 演示、中小数据量 |
+| `redis` | `GEOSEARCH BYRADIUS ... WITHDIST ASC` | 需要 Redis | 门店十万级、高并发 |
+
+切换方式：
+
+```bash
+# 默认，不需要 Redis
+java -jar app.jar
+
+# 走 Redis GEO（需要本地或远程 Redis）
+java -jar app.jar --app.geo.mode=redis --spring.data.redis.host=127.0.0.1
+```
+
+**为什么不默认用 Redis**：作业要求「本地可运行」。让面试官为了跑起来先装一个 Redis，
+违背了这条底线。所以做成可切换的策略层——默认零依赖，需要时一行参数切到生产解法。
+
+Redis 模式下的关键设计：
+
+| Key | 类型 | 用途 |
+|---|---|---|
+| `lbs:store:geo` | GEO(ZSET) | 门店坐标索引，member = storeId |
+| `lbs:coupon:stock:{id}` | Hash | 券库存，`HINCRBY` 原子扣减 |
+| `lbs:user:claimed:{id}` | Set | 已领用户，`SISMEMBER` 判重 |
+
+启动时会自动把数据库里的门店坐标全量同步到 `lbs:store:geo`，
+之后每次附近查询就是一条 `GEOSEARCH`，O(log N) 且自带距离排序。
+
 ### 为什么用 H2 而不是 MySQL
 
 题目要求「本地可运行」。MySQL 是独立服务，面试官得先装、建库、导数据，这跟「打开就能看」是冲突的。H2 文件模式把数据库变成一个普通文件，跟着项目走。

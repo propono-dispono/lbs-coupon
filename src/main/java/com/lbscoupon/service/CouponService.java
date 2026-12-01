@@ -283,6 +283,14 @@ public class CouponService {
         vo.setDescription(coupon.getDescription());
         vo.setStartAt(coupon.getStartAt());
         vo.setEndAt(coupon.getEndAt());
+
+        // 剩余有效期：用户最关心「还剩几天能领」，这比一个绝对日期直观得多
+        if (coupon.getEndAt() != null) {
+            long days = java.time.temporal.ChronoUnit.DAYS.between(
+                    java.time.LocalDate.now(), coupon.getEndAt().toLocalDate());
+            vo.setDaysLeft(days);
+            vo.setValidLabel(days <= 0 ? "今天到期" : (days <= 3 ? "剩 " + days + " 天" : "剩 " + days + " 天"));
+        }
         vo.setTotalStock(coupon.getTotalStock());
         vo.setClaimedCount(coupon.getClaimedCount());
         vo.setRemainingStock(coupon.remainingStock());
