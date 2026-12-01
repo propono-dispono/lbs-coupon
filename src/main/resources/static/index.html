@@ -15,15 +15,18 @@
         <div class="login-brand">
             <div class="login-logo">SC</div>
             <h1>星际咖啡</h1>
-            <p>附近领券 · 基于地理位置的优惠</p>
+            <p>登录 / 注册 · 基于地理位置的附近领券</p>
         </div>
         <form id="userLoginForm" autocomplete="off">
             <div class="field">
                 <label for="loginNickname">你的昵称</label>
                 <input id="loginNickname" maxlength="20" placeholder="输入昵称即可进入">
             </div>
-            <button type="submit" class="login-btn" id="userLoginBtn">进 入</button>
-            <p class="login-hint">无需密码，昵称即账号；首次输入会自动创建</p>
+            <button type="submit" class="login-btn" id="userLoginBtn">登 录 / 注 册</button>
+            <p class="login-hint">
+                首次输入会自动注册为新账号，老昵称则直接登录<br>
+                换一个昵称就是换一个账号，券不会串
+            </p>
         </form>
     </div>
 </div>
@@ -47,6 +50,8 @@
         <span class="avatar" id="userAvatar">·</span>
         <span id="userName">加载中</span>
     </button>
+    <!-- 退出登录：默认隐藏，登录成功后才显示 -->
+    <button class="btn-ghost" id="btnLogout" title="退出登录并切换账号" style="display:none">⎋ 退出</button>
     <a class="btn-ghost" href="/admin.html" style="text-decoration:none" title="进入运营后台">⚙ 运营后台</a>
 </header>
 

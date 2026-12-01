@@ -1168,7 +1168,8 @@ button {
     width: 100%;
     padding: 11px;
     font-size: 15px;
-    letter-spacing: 3px;
+    /* 文案从「进 入」改成「登 录 / 注 册」后，3px 字距会撑破按钮，收到 1px */
+    letter-spacing: 1px;
     border-radius: 9px;
     background: var(--brand);
     color: #fff;

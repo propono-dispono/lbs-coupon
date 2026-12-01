@@ -952,26 +952,36 @@
                 saveUser(r);
                 USER_ID = r.userId;
                 btn.disabled = false;
-                btn.textContent = '进 入';
+                btn.textContent = '登 录 / 注 册';
                 hideLoginMask();
+                // 登录成功才把退出按钮放出来
+                $('btnLogout').style.display = '';
                 toast('欢迎，' + r.nickname, 'success');
                 refresh();
-                loadProfile();
+                renderProfile(r.profile);
             }).catch(function (err) {
                 btn.disabled = false;
-                btn.textContent = '进 入';
+                btn.textContent = '登 录 / 注 册';
                 toast(err.message, 'error');
             });
         });
     }
 
-    /** 退出登录：清掉本地身份，重新回到登录门 */
+    /** 退出登录：清除身份与本地缓存，回到登录/注册界面 */
     function logout() {
         try {
             localStorage.removeItem(USER_STORAGE_KEY);
         } catch (e) {
-            // 忽略
+            // 隐私模式下不可写，忽略
         }
+
+        /*
+         * 【这行是必需的】USER_ID 是模块级变量，只清 localStorage 不重置它的话，
+         * 退出后只要还有任何请求发出去（比如用户在登录页点了搜索），
+         * 就会继续带着上一个账号的 id，等于没退出干净。
+         */
+        USER_ID = null;
+
         closeModal();
 
         // 【为什么必须清空列表】不清的话，换账号后页面还留着上一个人的券，
@@ -985,6 +995,10 @@
         $('coordText').textContent = '-';
         $('userName').textContent = '未登录';
         $('userAvatar').textContent = '·';
+        $('btnUser').title = '';
+
+        // 退出后隐藏退出按钮，避免在登录页出现一个无意义的入口
+        $('btnLogout').style.display = 'none';
 
         showLoginMask();
         $('loginNickname').value = '';
@@ -1052,6 +1066,8 @@
     function bindEvents() {
         $('btnLocate').addEventListener('click', locate);
         $('btnUser').addEventListener('click', showMyCoupons);
+        // 顶栏的退出入口：退出后回到登录/注册界面，可换昵称重新注册
+        $('btnLogout').addEventListener('click', logout);
         bindSearch();
 
         // 列表用事件委托：卡片是动态渲染的，逐个绑事件会在每次刷新后丢失
@@ -1107,6 +1123,7 @@
         api('/api/users/' + USER_ID + '/profile').then(function (u) {
             // 身份有效：直接进主界面
             hideLoginMask();
+            $('btnLogout').style.display = '';
             renderProfile(u);
             refresh();
         }).catch(function () {
