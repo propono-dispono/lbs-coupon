@@ -446,3 +446,24 @@ tr:hover td {
 .stat-card.warn .value {
     color: #dc2626;
 }
+
+/* 侧栏分组分隔线：业务表（券/门店/商品）与查询页（用户/领取记录）分开 */
+.side-sep {
+    height: 1px;
+    background: rgba(255, 255, 255, .12);
+    margin: 10px 14px;
+}
+
+/* 表格里的文字按钮 */
+.btn-link {
+    background: none;
+    border: none;
+    color: var(--brand);
+    font-size: 12.5px;
+    cursor: pointer;
+    padding: 0;
+}
+
+.btn-link:hover {
+    text-decoration: underline;
+}

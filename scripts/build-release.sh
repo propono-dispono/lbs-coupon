@@ -49,6 +49,15 @@ echo "==> 3/5 jlink 裁剪 JRE"
 echo "==> 4/5 组装目录"
 cp target/app.jar "$STAGE/app.jar"
 cp start.bat "$STAGE/start.bat"
+
+# Mac/Linux 启动脚本：包里的 runtime 是 Windows 版 JRE，Mac 用不了，
+# 所以这个脚本走系统 java，并在版本不够时给出人话提示
+cp start.sh "$STAGE/start.sh"
+chmod +x "$STAGE/start.sh"
+
+# 给面试官看的三步说明（GBK 编码，Windows 记事本直接双击能读）
+cp 运行说明.txt "$STAGE/运行说明.txt"
+
 cp README.md "$STAGE/README.md" 2>/dev/null || true
 mkdir -p "$STAGE/docs"
 cp docs/*.md "$STAGE/docs/" 2>/dev/null || true

@@ -121,6 +121,12 @@ CREATE TABLE IF NOT EXISTS coupon_claim
     CONSTRAINT fk_claim_user FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE
 );
 
+-- 限领校验要按 (user_id, coupon_id) 计数，没有这个索引就是全表扫。
+-- 【为什么不做成 UNIQUE】每人限领 N 张（N>1）的券本来就会有多条记录，
+-- 唯一索引会把它误伤成「只能领 1 张」。唯一性由应用层「count 校验 + 事务」保证，
+-- 要更强的幂等应改用 userId 维度的分布式锁。
+CREATE INDEX IF NOT EXISTS idx_claim_user_coupon ON coupon_claim (user_id, coupon_id);
+
 -- 一人一单的兜底：【为什么】业务上会先查一次「是否已领」，但并发下两个请求可能同时通过检查。
 -- 唯一索引是最后一道闸门，冲突时数据库直接报错，业务捕获后转成「已领取」。
 -- 注意：per_user_limit > 1 的券不能用这个约束，所以索引建在 (coupon_id, user_id, 序号) 上不现实，

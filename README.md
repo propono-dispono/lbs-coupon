@@ -1,235 +1,296 @@
 # 星际咖啡 · LBS 附近领券系统
 
-基于地理位置的优惠券发放系统：消费者打开页面即可看到**附近 5 公里内可领取的券**，运营在后台维护券、门店与商品，并配置每张券的**可用门店**与**可用商品**。
+基于地理位置的优惠券发放系统。消费者登录后能看到**附近 5 公里内可领取的券**，运营在后台维护券、门店与商品，并为每张券配置**可用门店**与**可用商品**。
 
-> 核心机制：券本身不带坐标。一张券之所以在棠下能看到、在龙洞看不到，是因为它关联的可用门店里，有一家的经纬度落在你周围 5 公里内。匹配路径是 **我的坐标 → 附近门店 → 这些门店关联的券**。
-
----
-
-## 一、运行方式
-
-> ⚠️ **先分清两个压缩包，这是最容易踩的坑**
->
-> | 你下载的文件 | 是什么 | 怎么跑 |
-> |---|---|---|
-> | `lbs-coupon-win-x64.zip`（**Release 附件**） | 绿色包，含 jar 和 JRE | 解压后**双击 `start.bat`** |
-> | `lbs-coupon-main.zip`（仓库首页 Code → Download ZIP） | 源码，没有 jar | 解压后执行 `mvnw.cmd spring-boot:run` |
->
-> 源码包里的 `start.bat` 是给绿色包用的，在源码目录里双击它会提示"找不到 app.jar"，这是正常的。
-
-### 方式 A：绿色包（推荐，零安装）
-
-1. 从 [Releases](https://github.com/propono-dispono/lbs-coupon/releases) 下载 `lbs-coupon-win-x64.zip`
-2. **完整解压**到任意目录（不要在压缩包预览窗口里直接运行）
-3. 双击 **`start.bat`**
-4. 等 3~5 秒，浏览器自动打开 `http://127.0.0.1:8080`
-
-不需要装 JDK、不需要装数据库、不需要联网。压缩包里已经带了裁剪过的 JRE（约 45MB）和嵌入式数据库。
-
-关闭服务：关掉那个黑窗口，或按 `Ctrl+C`。
-
-### 方式 B：源码运行（需要 JDK 21）
-
-```bash
-./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
-```
-
-Maven Wrapper 会自动下载 Maven，不需要预先安装。首次拉依赖约 2~5 分钟。
-
-### 方式 C：打好的 jar
-
-```bash
-java -jar app.jar
-```
-
-可选参数：
-
-| 参数 | 说明 |
-|---|---|
-| `--server.port=9000` | 换端口 |
-| `--app.open-browser=false` | 不自动开浏览器（服务器部署用） |
-| `--app.admin-token=xxx` | 覆盖管理端令牌 |
-| `--spring.profiles.active=mysql` | 切到 MySQL（见第五节） |
+> 核心考点：**「5 公里」不是券的属性，而是「券 → 可用门店 → 门店坐标」这条链路算出来的结果。**
 
 ---
 
-> 📋 **有专门的验收清单**：`docs/运行与验收指南.md` 里有一份逐项打勾的功能验证表（含每个位置的预期结果、每条 curl 的预期返回），照着走一遍就能把全部功能验完。
-
-## 二、页面入口
-
-| 页面 | 地址 | 说明 |
-|---|---|---|
-| 消费者端 | http://127.0.0.1:8080/ | 定位 → 附近 5 公里券列表 → 领券 |
-| 运营后台 | http://127.0.0.1:8080/admin.html | 券 / 门店 / 商品维护 |
-
-管理端令牌默认 `dev-admin-token-change-me`，页面顶部已预填，点「连接」即可。
-
----
-
-## 三、演示数据怎么设计的
-
-演示中心是**广州市天河区棠下村**（23.1245, 113.3615），周边 8 家门店是刻意布的局：
-
-| 门店 | 距离中心 | 是否在 5km 内 |
-|---|---|---|
-| 棠下总店 | 76 米 | 是 |
-| 天河公园店 | 979 米 | 是 |
-| 员村店 | 1.3 公里 | 是 |
-| 岗顶店 | 2.7 公里 | 是 |
-| 车陂店 | 3.4 公里 | 是 |
-| 珠江新城店 | 4.0 公里 | 是（贴着边界） |
-| 龙洞店 | 8.3 公里 | **否** |
-| 番禺万博店 | 12.9 公里 | **否** |
-
-9 张券覆盖了全部过滤分支：
-
-| 券 | 用来验证什么 |
-|---|---|
-| 新人立减 10 元 | `scope=ALL` 全场通用，附近任意门店都能看到 |
-| 满 30 减 8 | 绑定 3 家门店，只在这 3 家附近出现 |
-| 生椰拿铁 5 折 | `scope=PRODUCT`，除门店外还限定商品 |
-| 满 50 减 20 | 绑定岗顶 + 珠江新城（后者 3.99km，边界内侧） |
-| 美式咖啡 9.9 元 | 单品券，只绑 1 家店 |
-| 双十一满 40 减 15（已结束） | **过期券不展示** |
-| 限量 50 张（已抢光） | **库存为 0 不展示** |
-| 龙洞店专属 | **门店在 8.3km 外，棠下看不到** |
-| 周末限定（未开始） | **开始时间在明天，今天不展示** |
-
-**怎么看效果**：打开消费者端，点右上角位置下拉，从「棠下村」切到「龙洞」，券列表会整个换掉——棠下那一批全部消失，只剩龙洞店专属券和全场通用券。这个切换就是 5 公里过滤在起作用的直接证据。
-
----
-
-## 四、接口清单
-
-统一响应格式：`{"code":0,"message":"成功","data":...}`，`code != 0` 表示业务失败，HTTP 状态码同步反映（409 库存/限领、401 未授权、400 参数错误）。
+## 一、功能清单
 
 ### 消费者端
 
-| 方法 | 路径 | 说明 |
+| # | 功能 | 说明 |
 |---|---|---|
-| GET | `/api/coupons/nearby?lat=&lng=&radiusKm=&userId=` | **附近可领券**（按最近门店距离升序） |
-| GET | `/api/coupons/{id}?lat=&lng=&userId=` | 券详情（含可用门店、可用商品） |
-| GET | `/api/stores/nearby?lat=&lng=&radiusKm=` | 附近门店（含距离） |
-| POST | `/api/coupons/{id}/claims` | 领券，body `{"userId":1,"lat":..,"lng":..}` |
-| GET | `/api/users/{userId}/coupons` | 我的券 |
-| GET | `/api/health` | 健康检查 |
+| 1 | 昵称登录 | 输入昵称即进，首次自动建号；领券记录归属到该用户 |
+| 2 | 个人信息 | 昵称、脱敏手机号、会员等级、持券数 |
+| 3 | 附近 5KM 券 | 地图（高德）+ 列表双展示：绿点=查询中心、绿圈=5 公里、红点=圈内有券门店 |
+| 4 | 地点搜索 | 输入任意地点（高德 POI），地图与券列表随之切换 |
+| 5 | 定位 | 浏览器/高德定位，显示来源与精度 |
+| 6 | 券详情 | 可用门店（含地址、营业时间、是否营业中、距离）、可用商品、使用规则 |
+| 7 | 领券 | 库存原子扣减、每人限领、重复领取拦截 |
+| 8 | 我的券 | 列表 + 状态 |
 
-### 管理端（请求头需带 `X-Admin-Token`）
+### 管理端（`/admin.html`）
 
-| 方法 | 路径 | 说明 |
+| # | 功能 | 说明 |
 |---|---|---|
-| GET/POST | `/api/admin/coupons` | 列表 / 新增（含 storeIds、productIds） |
-| GET/PUT/DELETE | `/api/admin/coupons/{id}` | 详情 / 编辑 / 删除 |
-| PATCH | `/api/admin/coupons/{id}/status?status=0|1` | 上下架 |
-| GET/POST | `/api/admin/stores` | 门店列表 / 新增 |
-| PUT/DELETE | `/api/admin/stores/{id}` | 编辑 / 删除 |
-| GET/POST | `/api/admin/products` | 商品列表 / 新增 |
-| PUT/DELETE | `/api/admin/products/{id}` | 编辑 / 删除 |
+| 1 | 登录 | admin / 123456 |
+| 2 | 总览 | 券数、门店数、商品数、累计领取、库存告警 |
+| 3 | 券管理 | 增删改查 + **可用门店多选** + **可用商品多选** + 上下架 |
+| 4 | 门店管理 | 增删改查（名称、地址、经纬度、营业时间、电话） |
+| 5 | 商品管理 | 增删改查 |
+| 6 | 用户管理 | 用户列表、会员等级、持券数 |
+| 7 | **持券记录查询** | 按用户/券筛选，显示领取时间、状态、关联门店与商品 |
 
 ---
 
-## 五、技术选型与关键设计
+## 二、技术栈
 
-| 层 | 选型 | 理由 |
+| 层 | 选型 | 说明 |
 |---|---|---|
-| 语言 / 框架 | Java 21 + Spring Boot 3.2.5 | — |
-| ORM | MyBatis-Plus 3.5.5 | 单表 CRUD 免写 SQL，复杂查询仍可写注解 |
-| 数据库 | **H2 文件模式** | 纯 Java 驱动随 jar 走，面试官零安装；数据落在 `data/lbs.mv.db` |
-| 空间检索 | 包围盒预筛 + Haversine 精算 | 详见 `docs/设计方案.md` |
-| 前端 | 原生 HTML/CSS/JS，零依赖 | 不引 CDN，内网也不会白屏 |
-
-
-### 距离筛选的两种实现（默认零依赖，可切 Redis）
-
-| 模式 | 实现 | 依赖 | 适合 |
-|---|---|---|---|
-| `memory`（默认） | 数据库包围盒预筛 + 应用层 Haversine | 无 | 演示、中小数据量 |
-| `redis` | `GEOSEARCH BYRADIUS ... WITHDIST ASC` | 需要 Redis | 门店十万级、高并发 |
-
-切换方式：
-
-```bash
-# 默认，不需要 Redis
-java -jar app.jar
-
-# 走 Redis GEO（需要本地或远程 Redis）
-java -jar app.jar --app.geo.mode=redis --spring.data.redis.host=127.0.0.1
-```
-
-**为什么不默认用 Redis**：作业要求「本地可运行」。让面试官为了跑起来先装一个 Redis，
-违背了这条底线。所以做成可切换的策略层——默认零依赖，需要时一行参数切到生产解法。
-
-Redis 模式下的关键设计：
-
-| Key | 类型 | 用途 |
-|---|---|---|
-| `lbs:store:geo` | GEO(ZSET) | 门店坐标索引，member = storeId |
-| `lbs:coupon:stock:{id}` | Hash | 券库存，`HINCRBY` 原子扣减 |
-| `lbs:user:claimed:{id}` | Set | 已领用户，`SISMEMBER` 判重 |
-
-启动时会自动把数据库里的门店坐标全量同步到 `lbs:store:geo`，
-之后每次附近查询就是一条 `GEOSEARCH`，O(log N) 且自带距离排序。
-
-### 为什么用 H2 而不是 MySQL
-
-题目要求「本地可运行」。MySQL 是独立服务，面试官得先装、建库、导数据，这跟「打开就能看」是冲突的。H2 文件模式把数据库变成一个普通文件，跟着项目走。
-
-如果要在真实环境跑，改一个 profile 即可：
-
-```bash
-java -jar app.jar --spring.profiles.active=mysql \
-  --spring.datasource.url=jdbc:mysql://host:3306/lbs_coupon \
-  --spring.datasource.username=lbs --spring.datasource.password=***
-```
-
-代码不用改一行，因为数据访问全部收敛在 MyBatis-Plus 的 Mapper 里。
-
-### 为什么不用地图瓦片
-
-地图依赖在线瓦片服务，面试现场如果网络受限，整块区域就是白的。而这张图真正要说明的是「距离关系」而不是「街道长什么样」，所以用自绘 SVG 距离雷达：5 公里同心圆 + 门店点位 + 方位，零依赖、永远画得出来。
+| 后端 | Spring Boot 3.2 + MyBatis-Plus | — |
+| 数据库 | **MySQL 8（主）/ H2（默认兜底）** | 默认 H2 文件库，零安装；`--spring.profiles.active=mysql` 切 MySQL |
+| 缓存/空间索引 | Redis（可选） | `--app.geo.mode=redis` 启用 `GEOSEARCH`，默认走应用层计算 |
+| 前端 | 原生 H5（无构建） | 零 npm 依赖，改完刷新即生效 |
+| 地图 | 高德 JS API 2.0 | 加载失败自动降级为自绘雷达图，不会白屏 |
+| 打包 | jlink 精简 JRE | 绿色包内置运行时，面试官不用装 JDK |
 
 ---
 
-## 六、目录结构
+## 三、目录结构
 
 ```
-lbs-coupon/
-├── pom.xml
-├── mvnw / mvnw.cmd               Maven Wrapper（源码方式运行用）
-├── start.bat                     绿色包启动脚本
+lbs-coupon-v2/
 ├── src/main/java/com/lbscoupon/
-│   ├── common/                   统一响应、错误码、异常、地理算法、券面格式化
-│   ├── config/                   配置、鉴权拦截器、自动开浏览器、演示数据初始化
-│   ├── domain/                   实体、枚举、Mapper
-│   ├── dto/                      请求体与响应体
-│   ├── service/                  业务逻辑（LBS 匹配、领券、管理端维护）
-│   └── controller/               接口层
+│   ├── common/                 统一响应、异常、错误码、地理计算工具
+│   ├── config/                 配置类、管理端令牌拦截器、启动后自动开浏览器
+│   ├── controller/
+│   │   ├── CouponController     消费者端：附近券、券详情、领券、门店搜索
+│   │   ├── UserController       登录、个人信息、我的券
+│   │   └── admin/               管理端：券/门店/商品/用户/持券记录/总览
+│   ├── domain/
+│   │   ├── entity/              数据库实体
+│   │   ├── enums/               券类型、适用范围
+│   │   └── mapper/              MyBatis-Plus Mapper
+│   ├── dto/                     request / response
+│   ├── geo/                     ⭐ 距离筛选策略：内存实现 + Redis GEOSEARCH 实现
+│   └── service/                 业务逻辑
 ├── src/main/resources/
-│   ├── application.yml
-│   ├── application-mysql.yml     生产 MySQL 配置
-│   ├── sql/schema.sql            建表（幂等）
-│   ├── sql/data.sql              演示数据
-│   └── static/                   前端页面
-├── docs/设计方案.md              设计说明（数据模型、算法、并发、取舍）
-├── deploy/                       服务器部署材料
-└── scripts/build-release.sh      构建绿色包
+│   ├── static/                  前端页面（index.html 消费者端 / admin.html 管理端）
+│   ├── sql/schema.sql           H2 建表脚本
+│   ├── sql/data.sql             H2 演示数据
+│   └── sql/mysql/               MySQL 版建表与数据（方言转换后）
+├── src/test/java/com/lbscoupon/
+│   └── LbsCouponFlowTest.java   ⭐ 五个核心场景的自动化测试
+├── scripts/
+│   ├── gen-demo-data.py         演示数据生成器（66 门店 / 27 券 / 20 商品）
+│   └── build-release.sh         一键打包绿色运行包
+└── docs/
+    ├── 设计方案.md               数据模型、算法、并发控制的完整说明
+    └── 运行与验收指南.md          逐项打勾的验收清单
 ```
 
 ---
 
-## 七、常见问题
+## 四、快速开始
 
-**Q：双击 start.bat 窗口一闪就没了**
-说明 jar 或 JRE 没找到。请确认是「解压后」再双击，不要在压缩包预览窗口里直接运行。
+### 方式一：绿色包（不用装任何东西）
 
-**Q：8080 端口被占用**
-关掉之前启动的窗口，或者用 `java -jar app.jar --server.port=9000` 换端口。
+1. 下载 Release 中的 `lbs-coupon-win-x64.zip`（约 70 MB）
+2. 解压到任意目录
+3. 双击 `start.bat`
 
-**Q：点了定位，附近一张券都没有**
-浏览器定位返回的是 WGS-84 国际坐标，演示门店坐标取自国内地图（GCJ-02），两者在国内差 300~500 米。如果你不在广州，附近自然没有门店——这是正常的。用右上角的位置下拉切到「棠下村」即可看到完整演示。
+3~5 秒后浏览器自动打开 `http://127.0.0.1:8080`。
 
-**Q：想恢复初始演示数据**
-删掉项目目录下的 `data` 文件夹，重启服务，会自动重新灌入。
+> ⚠️ 不要用仓库首页「Code → Download ZIP」，那个是源码，里面没有可执行文件。
 
-**Q：改了什么会不会影响下次启动**
-不会。建表脚本是 `IF NOT EXISTS`，演示数据只在「门店表为空」时才灌。反复启动不会重置你改过的数据。
+### 方式二：源码运行（需 JDK 21）
+
+```bash
+git clone <repo>
+cd lbs-coupon-v2
+./mvnw spring-boot:run          # Windows cmd 用 mvnw.cmd
+```
+
+首次会下载依赖（约 120 MB），之后秒启。
+
+### 方式三：切 MySQL
+
+```bash
+# 1. 建库
+mysql -u root -p -e "CREATE DATABASE lbs_coupon DEFAULT CHARSET utf8mb4"
+
+# 2. 以 mysql profile 启动（会自动建表并灌演示数据）
+./mvnw spring-boot:run -Dspring-boot.run.profiles=mysql
+# 或：java -jar app.jar --spring.profiles.active=mysql
+
+# 连接信息可用环境变量覆盖：DB_HOST / DB_PORT / DB_NAME / DB_USER / DB_PASSWORD
+```
+
+### 方式四：切 Redis GEO（可选）
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--app.geo.mode=redis
+```
+
+启动时会把门店坐标全量同步到 `lbs:store:geo`，之后附近查询走 `GEOSEARCH`。
+
+---
+
+## 五、测试方式
+
+### 5.1 自动化测试（推荐）
+
+```bash
+./mvnw test
+```
+
+`LbsCouponFlowTest` 覆盖题目要求的五个关键场景：
+
+| 场景 | 测试方法 | 断言要点 |
+|---|---|---|
+| 正常定位 | `shouldReturnCouponsWithin5km` | 棠下为中心查到券，`total > 0` |
+| 无匹配门店 | `shouldReturnEmptyWhenNoStoreNearby` | 北京为中心返回 `total = 0`，不报错 |
+| 超出 5KM | `shouldExcludeStoreBeyond5km` | 12.9 公里外的番禺万博店不出现在结果里 |
+| 重复领券 | `shouldRejectDuplicateClaim` | 第二次领取返回 409 / 40903 |
+| 关联变化 | `shouldReflectRelationChange` | 删掉券的门店关联后，该券不再出现在附近列表 |
+
+> 测试用内存库，不会污染本地 `data/` 目录。
+
+### 5.2 手工验收
+
+打开 `http://127.0.0.1:8080`，按下面顺序点：
+
+| # | 操作 | 预期 |
+|---|---|---|
+| 1 | 输入昵称「沈行知」→ 进入 | 顶部显示用户芯片，地图加载 |
+| 2 | 看券列表 | 每张券带「范围 / 剩 N 天 / 营业中」标签、门店名与距离 |
+| 3 | 搜索「龙洞店」选中 | 券列表整体更换（龙洞在 8.3 公里外，棠下的券全部消失） |
+| 4 | 搜索「北京」 | 地图飞到北京，列表为空并提示「该区域暂无门店」 |
+| 5 | 点「我的位置」 | 定位并显示精度；不准时可搜索地点替代 |
+| 6 | 点开一张券 | 可用门店含营业时间与营业中状态、可用商品 |
+| 7 | 领一张券 | 成功提示，顶部「N 张券」+1 |
+| 8 | 同一张券再领 | 被限领拦截（限领 1 张的券） |
+| 9 | 进 `/admin.html`，admin / 123456 | 后台五张统计卡片 |
+| 10 | 券管理 → 编辑某张券，取消勾选一家门店 → 保存 | 回首页刷新，该券的可用门店数变少 |
+| 11 | 用户管理 → 看持券数 | 与刚才领券结果一致 |
+| 12 | 持券记录 → 按用户筛选 | 能看到「谁、何时、领了什么券、哪家店、什么状态」 |
+
+---
+
+## 六、核心设计
+
+### 6.1 为什么券不直接存坐标
+
+券是「营销规则」，门店是「物理位置」。一张券可以在多家店用，一家店也能挂多张券，这是多对多。
+
+如果券自带坐标，同一张券在 3 家店就要存 3 条券记录，改一次规则要改 3 处，统计「这张券发了多少」还要去重。
+
+所以：**券 → 可用门店（关联表）→ 门店坐标**。5 公里匹配走这条链路。
+
+### 6.2 两步距离筛选
+
+```
+第 1 步：包围盒预筛（走索引）
+  以 (lat, lng) 为圆心、5km 为半径，算出外接矩形的经纬度区间，
+  用 lat BETWEEN ... AND lng BETWEEN ... 命中复合索引，
+  把候选集从全表压到几行。
+
+第 2 步：球面精算（Haversine）
+  逐条算真实球面距离，把矩形四角那些「直线超出 5km」的剔掉。
+  矩形面积比内切圆大 27%，不筛就会多出几家实际很远的店。
+```
+
+只做第 1 步会多算；只做第 2 步会全表扫三角函数。
+
+### 6.3 两种实现，一个接口
+
+`GeoSearchStrategy` 有两个实现：
+
+| 实现 | 做法 | 适用 |
+|---|---|---|
+| `MemoryGeoSearchStrategy` | 上面的两步法 | 默认，零依赖 |
+| `RedisGeoSearchStrategy` | `GEOSEARCH BYRADIUS ... WITHDIST ASC` | 门店十万级、高并发 |
+
+切换：`--app.geo.mode=redis`。
+
+Redis GEO 底层是 GeoHash + 跳表，O(log N)，且 `WITHDIST` 直接带回距离、`ASC` 自带排序。
+
+### 6.4 并发领券
+
+```sql
+-- 判断与自增在一条 SQL 内完成，靠行锁防超发
+UPDATE coupon SET claimed_count = claimed_count + 1
+WHERE id = #{id} AND claimed_count < total_stock
+```
+
+影响行数为 0 就说明抢光了或并发被抢先，直接返回库存不足。
+
+再加 `(user_id, coupon_id)` 唯一索引兜底「一人一单」：即使应用层判重失效，数据库也不会写入两条。
+
+### 6.5 坐标系
+
+- 门店坐标：GCJ-02（国内地图通用）
+- 浏览器定位：WGS-84，需转 GCJ-02 后再参与计算
+- 高德地图：GCJ-02，与门店一致，无需转换
+
+不做转换的话，定位点会偏 300~500 米。
+
+---
+
+## 七、接口一览
+
+### 消费者端
+
+```
+POST /api/auth/login                     昵称登录
+GET  /api/users/{id}/profile             用户信息
+GET  /api/users/{id}/coupons             我的券
+GET  /api/coupons/nearby?lat&lng&radiusKm&userId   附近券（核心）
+GET  /api/coupons/{id}?lat&lng           券详情
+POST /api/coupons/{id}/claims            领券
+GET  /api/stores/nearby?lat&lng          附近门店
+GET  /api/stores/search?keyword          门店搜索
+```
+
+### 管理端（需 `X-Admin-Token`）
+
+```
+POST /api/admin/login                    管理员登录
+GET  /api/admin/stats                    总览统计
+GET  /api/admin/coupons                  券列表      POST/PUT/DELETE 增删改
+GET  /api/admin/stores                   门店列表    POST/PUT/DELETE 增删改
+GET  /api/admin/products                 商品列表    POST/PUT/DELETE 增删改
+GET  /api/admin/users                    用户列表
+GET  /api/admin/claims?userId&couponId   持券记录查询
+```
+
+---
+
+## 八、配置项
+
+| 配置 | 默认值 | 说明 |
+|---|---|---|
+| `app.default-radius-km` | 5 | 默认查询半径 |
+| `app.max-radius-km` | 20 | 半径上限，防止前端传超大值 |
+| `app.admin-token` | dev-admin-token-change-me | 管理端令牌 |
+| `app.admin-username` / `app.admin-password` | admin / 123456 | 管理端登录账号 |
+| `app.geo.mode` | memory | `memory` / `redis` |
+| `spring.profiles.active` | （空） | 留空用 H2；`mysql` 切 MySQL |
+
+---
+
+## 九、已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 登录无密码 | 昵称免密是为降低演示成本；真实系统需密码/验证码 + JWT 验签 |
+| **消费者接口未做身份校验** | `/api/users/{id}/coupons` 改 URL 里的 id 就能看别人的券。根因同上：昵称登录本身不产生可信身份。生产环境应在拦截器里校验 token 与路径 id 一致，或直接从 token 解析 userId 而不从路径取 |
+| 每人限领的并发强度 | 靠「事务内 count 校验 + 原子扣库存」，极端并发下同一用户可能多写一条流水。严格幂等应按 userId 加分布式锁，或对限领 1 张的券加唯一索引 |
+| 定位精度受环境限制 | 桌面浏览器无 GPS，校园网 WiFi 未被地图厂商收录时会退化到 IP 定位（精度可达公里级），此时建议用搜索框指定地点 |
+| 高德 Key 需联网 | Key 失效或断网时地图退化为自绘雷达图，搜索/筛选/列表功能不受影响 |
+| 管理端令牌是配置值 | 未做 JWT + 过期，生产应换成标准鉴权 |
+
+---
+
+## 十、演示脚本（面试时照着走）
+
+1. 输昵称登录 → 顶部出现用户信息
+2. 首页看到地图 + 绿圈 + 红点 + 券列表
+3. 搜索「龙洞店」→ 券全部换掉（8.3 公里外的店，棠下的券消失），说明过滤在服务端
+4. 搜索「北京」→ 地图飞过去，列表为空，说明没有硬编码默认数据
+5. 点一张券 → 可用门店（含营业时间）、可用商品
+6. 领券 → 成功；再领 → 被拦截
+7. 进后台 → 改这张券的可用门店 → 回首页刷新 → 券的可用门店数变化
+8. 后台「持券记录」→ 看到刚才那次领取的完整链路

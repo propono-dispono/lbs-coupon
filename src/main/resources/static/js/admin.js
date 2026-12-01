@@ -16,8 +16,18 @@
         coupons: [],
         stores: [],
         products: [],
+        users: [],
+        claims: [],
+        /** 从「用户」页点「查看持券」带过来的筛选条件 */
+        claimFilterUserId: null,
         editing: null
     };
+
+    /** 后端返回的是 ISO 格式 2026-12-01T19:13:14，表格里显示成 2026-12-01 19:13 */
+    function fmtTime(t) {
+        if (!t) return '-';
+        return String(t).replace('T', ' ').substring(0, 16);
+    }
 
     var $ = function (id) { return document.getElementById(id); };
 
@@ -83,14 +93,20 @@
         return Promise.all([
             api('/api/admin/coupons'),
             api('/api/admin/stores'),
-            api('/api/admin/products')
+            api('/api/admin/products'),
+            api('/api/admin/users'),
+            api('/api/admin/claims')
         ]).then(function (r) {
             state.coupons = r[0];
             state.stores = r[1];
             state.products = r[2];
+            state.users = r[3];
+            state.claims = r[4];
             $('badgeCoupons').textContent = state.coupons.length;
             $('badgeStores').textContent = state.stores.length;
             $('badgeProducts').textContent = state.products.length;
+            $('badgeUsers').textContent = state.users.length;
+            $('badgeClaims').textContent = state.claims.length;
             setTokenState(true);
             render();
             loadStats();
@@ -100,6 +116,27 @@
             // 令牌失效或没登录，退回登录门，而不是停在一个空表格上
             sessionStorage.removeItem('lbs_admin_logged');
             $('loginMask').classList.remove('hide');
+        });
+    }
+
+    /** 只刷新领取记录（用户页点「查看持券」时用，不必全量重载） */
+    function reloadClaims(userId) {
+        state.claimFilterUserId = userId || null;
+        var url = '/api/admin/claims' + (userId ? '?userId=' + userId : '');
+        return api(url).then(function (list) {
+            state.claims = list;
+            $('badgeClaims').textContent = list.length;
+            state.tab = 'claims';
+            document.querySelectorAll('.side-item').forEach(function (el) {
+                el.classList.toggle('active', el.getAttribute('data-tab') === 'claims');
+            });
+            render();
+            if (userId) {
+                var u = state.users.find(function (x) { return x.id === userId; });
+                toast('已筛选：' + (u ? u.nickname : '用户' + userId) + ' 的 ' + list.length + ' 条记录', 'success');
+            }
+        }).catch(function (err) {
+            toast(err.message, 'error');
         });
     }
 
@@ -134,20 +171,99 @@
     // ---------------------------------------------------------------- 渲染
 
     var TABS = {
-        coupons: { title: '优惠券', hint: '券可用门店决定它在哪些位置能被看到' },
-        stores: { title: '门店', hint: '门店经纬度是 LBS 匹配的唯一依据' },
-        products: { title: '商品', hint: '限商品的券会用到这些数据' }
+        coupons: { title: '优惠券', hint: '券可用门店决定它在哪些位置能被看到', readonly: false },
+        stores: { title: '门店', hint: '门店经纬度是 LBS 匹配的唯一依据', readonly: false },
+        products: { title: '商品', hint: '限商品的券会用到这些数据', readonly: false },
+        users: { title: '用户', hint: '昵称登录产生的账号，持券数用于核对限领是否生效', readonly: true },
+        claims: { title: '领取记录', hint: '谁在什么时候领了什么券、去了哪家店、现在什么状态', readonly: true }
     };
 
     function render() {
         var conf = TABS[state.tab];
         $('pageTitle').textContent = conf.title;
         $('pageHint').textContent = conf.hint;
-        $('btnCreate').textContent = '+ 新增' + conf.title;
+
+        // 只读页（用户、领取记录）不提供「新增」按钮
+        var createBtn = $('btnCreate');
+        if (conf.readonly) {
+            createBtn.style.display = 'none';
+        } else {
+            createBtn.style.display = '';
+            createBtn.textContent = '+ 新增' + conf.title;
+        }
 
         if (state.tab === 'coupons') renderCoupons();
         else if (state.tab === 'stores') renderStores();
-        else renderProducts();
+        else if (state.tab === 'products') renderProducts();
+        else if (state.tab === 'users') renderUsers();
+        else renderClaims();
+    }
+
+    /** 用户列表：昵称、会员等级、持券数、未使用数 */
+    function renderUsers() {
+        $('tableHead').innerHTML = '<tr>'
+            + '<th style="width:70px">ID</th>'
+            + '<th>昵称</th>'
+            + '<th>手机号</th>'
+            + '<th style="width:110px">会员等级</th>'
+            + '<th style="width:100px">累计领取</th>'
+            + '<th style="width:100px">未使用</th>'
+            + '<th style="width:120px">操作</th>'
+            + '</tr>';
+
+        if (!state.users.length) {
+            $('tableBody').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:32px;color:#9ca3af">还没有用户，去消费者端输个昵称登录就会生成</td></tr>';
+            return;
+        }
+
+        $('tableBody').innerHTML = state.users.map(function (u) {
+            return '<tr>'
+                + '<td>' + u.id + '</td>'
+                + '<td><b>' + esc(u.nickname) + '</b></td>'
+                + '<td style="color:#6b7280">' + esc(u.phoneMasked || '-') + '</td>'
+                + '<td>' + esc(u.levelName || '-') + '</td>'
+                + '<td>' + (u.claimedCount || 0) + '</td>'
+                + '<td>' + (u.unusedCount || 0) + '</td>'
+                + '<td><button class="btn-link" data-userclaims="' + u.id + '">查看持券</button></td>'
+                + '</tr>';
+        }).join('');
+    }
+
+    /** 领取记录：用户、券、门店、状态、时间、商品 */
+    function renderClaims() {
+        $('tableHead').innerHTML = '<tr>'
+            + '<th style="width:70px">ID</th>'
+            + '<th style="width:110px">用户</th>'
+            + '<th>优惠券</th>'
+            + '<th>领取门店</th>'
+            + '<th style="width:90px">状态</th>'
+            + '<th style="width:160px">领取时间</th>'
+            + '<th>可用商品</th>'
+            + '</tr>';
+
+        if (!state.claims.length) {
+            $('tableBody').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:32px;color:#9ca3af">还没有领取记录，去消费者端领一张券就会出现在这里</td></tr>';
+            return;
+        }
+
+        $('tableBody').innerHTML = state.claims.map(function (r) {
+            var products = (r.productNames && r.productNames.length)
+                ? r.productNames.join('、')
+                : '<span style="color:#9ca3af">全品可用</span>';
+            var statusColor = r.status === 'USED' ? '#6b7280'
+                : (r.status === 'EXPIRED' ? '#dc2626' : '#047857');
+            return '<tr>'
+                + '<td>' + r.id + '</td>'
+                + '<td><b>' + esc(r.userNickname || ('用户' + r.userId)) + '</b></td>'
+                + '<td>' + esc(r.couponTitle) + ' <span style="color:#dc2626">' + esc(r.couponValueLabel) + '</span></td>'
+                + '<td>' + esc(r.storeName || '-')
+                + (r.storeBusinessHours ? '<div style="font-size:11.5px;color:#9ca3af">营业 ' + esc(r.storeBusinessHours) + '</div>' : '')
+                + '</td>'
+                + '<td style="color:' + statusColor + '">' + esc(r.statusLabel) + '</td>'
+                + '<td style="color:#6b7280;font-size:12.5px">' + fmtTime(r.claimedAt) + '</td>'
+                + '<td style="font-size:12.5px">' + products + '</td>'
+                + '</tr>';
+        }).join('');
     }
 
     function renderCoupons() {
@@ -556,6 +672,13 @@
         });
 
         $('tableBody').addEventListener('click', function (e) {
+            // 用户页的「查看持券」：带 userId 跳到领取记录并筛选
+            var userClaimsBtn = e.target.closest('[data-userclaims]');
+            if (userClaimsBtn) {
+                reloadClaims(Number(userClaimsBtn.getAttribute('data-userclaims')));
+                return;
+            }
+
             var btn = e.target.closest('[data-act]');
             if (!btn) return;
             var id = btn.getAttribute('data-id');

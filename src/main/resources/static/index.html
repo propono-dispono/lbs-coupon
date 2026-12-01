@@ -4,9 +4,28 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>附近领券 · 星际咖啡</title>
-    <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/app.css?v=20261201b">
 </head>
 <body>
+
+<!-- 消费者登录门：昵称免密，输名字即进，首次自动创建账号 -->
+<div class="login-mask" id="userLoginMask">
+    <div class="login-card">
+        <div class="login-brand">
+            <div class="login-logo">SC</div>
+            <h1>星际咖啡</h1>
+            <p>附近领券 · 基于地理位置的优惠</p>
+        </div>
+        <form id="userLoginForm" autocomplete="off">
+            <div class="field">
+                <label for="loginNickname">你的昵称</label>
+                <input id="loginNickname" maxlength="20" placeholder="输入昵称即可进入">
+            </div>
+            <button type="submit" class="login-btn" id="userLoginBtn">进 入</button>
+            <p class="login-hint">无需密码，昵称即账号；首次输入会自动创建</p>
+        </form>
+    </div>
+</div>
 
 <header class="topbar">
     <div class="brand-mark">
@@ -80,6 +99,6 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/app.js"></script>
+<script src="js/app.js?v=20261201b"></script>
 </body>
 </html>

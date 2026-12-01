@@ -1078,3 +1078,116 @@ button {
     color: #047857;
     white-space: nowrap;
 }
+
+/* ==========================================================
+   消费者登录门（昵称免密）
+   ========================================================== */
+
+.login-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(140deg, #0b3f3a 0%, #115e59 45%, #0f766e 100%);
+}
+
+.login-mask.hide {
+    display: none;
+}
+
+.login-card {
+    width: 380px;
+    max-width: calc(100vw - 40px);
+    background: #fff;
+    border-radius: 16px;
+    padding: 36px 38px 30px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, .28);
+}
+
+.login-brand {
+    text-align: center;
+    margin-bottom: 26px;
+}
+
+.login-logo {
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 14px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #0f766e, #14b8a6);
+    color: #fff;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 6px 18px rgba(15, 118, 110, .35);
+}
+
+.login-brand h1 {
+    margin: 0 0 4px;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.login-brand p {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--text-mute);
+}
+
+.login-card .field {
+    margin-bottom: 16px;
+}
+
+.login-card .field label {
+    display: block;
+    font-size: 12.5px;
+    color: var(--text-sub);
+    margin-bottom: 6px;
+}
+
+.login-card .field input {
+    width: 100%;
+    padding: 11px 13px;
+    font-size: 14px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    outline: none;
+    font-family: inherit;
+}
+
+.login-card .field input:focus {
+    border-color: var(--brand);
+}
+
+.login-btn {
+    width: 100%;
+    padding: 11px;
+    font-size: 15px;
+    letter-spacing: 3px;
+    border-radius: 9px;
+    background: var(--brand);
+    color: #fff;
+    border: none;
+    cursor: pointer;
+}
+
+.login-btn:hover {
+    background: var(--brand-dark, #115e59);
+}
+
+.login-btn:disabled {
+    opacity: .7;
+    cursor: default;
+}
+
+.login-hint {
+    margin: 14px 0 0;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-mute);
+}

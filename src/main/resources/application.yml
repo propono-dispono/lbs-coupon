@@ -55,6 +55,12 @@ spring:
     format:
       date-time: yyyy-MM-dd HH:mm:ss
 
+  # JSON 里的时间统一按东八区、且不用时间戳数字
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+
 mybatis-plus:
   configuration:
     # 下划线字段自动映射到驼峰属性（created_at -> createdAt）
@@ -65,7 +71,6 @@ mybatis-plus:
     banner: false
     db-config:
       id-type: auto
-      logic-delete-field: deleted
 
 app:
   # 管理端令牌：请求头 X-Admin-Token 必须与之相等

@@ -898,6 +898,99 @@
         });
     }
 
+    // ---------------------------------------------------------------- 登录
+
+    var USER_STORAGE_KEY = 'lbs_user';
+
+    function readSavedUser() {
+        try {
+            var raw = localStorage.getItem(USER_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function saveUser(u) {
+        try {
+            localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(u));
+        } catch (e) {
+            // 隐私模式下不可写，忽略
+        }
+    }
+
+    function showLoginMask() {
+        $('userLoginMask').classList.remove('hide');
+    }
+
+    function hideLoginMask() {
+        $('userLoginMask').classList.add('hide');
+    }
+
+    /**
+     * 昵称登录。
+     *
+     * 【流程】输入昵称 → POST /api/auth/login → 服务端查无则建
+     * → 返回 userId 与 token → 前端存 localStorage → 后续请求都带这个 userId。
+     */
+    function bindLogin() {
+        $('userLoginForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var nick = $('loginNickname').value.trim();
+            if (!nick) {
+                toast('请输入昵称', 'error');
+                return;
+            }
+            var btn = $('userLoginBtn');
+            btn.disabled = true;
+            btn.textContent = '进入中…';
+
+            api('/api/auth/login', {
+                method: 'POST',
+                body: JSON.stringify({ nickname: nick })
+            }).then(function (r) {
+                saveUser(r);
+                USER_ID = r.userId;
+                btn.disabled = false;
+                btn.textContent = '进 入';
+                hideLoginMask();
+                toast('欢迎，' + r.nickname, 'success');
+                refresh();
+                loadProfile();
+            }).catch(function (err) {
+                btn.disabled = false;
+                btn.textContent = '进 入';
+                toast(err.message, 'error');
+            });
+        });
+    }
+
+    /** 退出登录：清掉本地身份，重新回到登录门 */
+    function logout() {
+        try {
+            localStorage.removeItem(USER_STORAGE_KEY);
+        } catch (e) {
+            // 忽略
+        }
+        closeModal();
+
+        // 【为什么必须清空列表】不清的话，换账号后页面还留着上一个人的券，
+        // 新用户会以为那些券是自己的。这是数据隔离问题，不是显示问题。
+        state.coupons = [];
+        state.stores = [];
+        state.activeCoupon = null;
+        $('couponList').innerHTML = '';
+        $('statStores').textContent = '0';
+        $('statCoupons').textContent = '0';
+        $('coordText').textContent = '-';
+        $('userName').textContent = '未登录';
+        $('userAvatar').textContent = '·';
+
+        showLoginMask();
+        $('loginNickname').value = '';
+        $('loginNickname').focus();
+    }
+
     // ---------------------------------------------------------------- 用户
 
     /**
@@ -936,9 +1029,17 @@
                 }).join('')
                 : '<div style="text-align:center;padding:36px;color:#9ca3af">还没有领取过优惠券</div>';
 
-            $('modalBody').innerHTML = body;
+            $('modalBody').innerHTML = body
+                + '<div style="text-align:center;margin-top:16px">'
+                + '<button class="btn-ghost" id="btnLogout" style="font-size:12.5px">切换账号</button>'
+                + '</div>';
             $('modalClaim').style.display = 'none';
             $('modal').classList.add('show');
+
+            var logoutBtn = $('btnLogout');
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', logout);
+            }
         }).catch(function (err) {
             toast(err.message, 'error');
         });
@@ -995,8 +1096,18 @@
     // ---------------------------------------------------------------- 启动
 
     bindEvents();
-    refresh();
-    loadProfile();
+    bindLogin();
+
+    // 有本地身份就直接进；没有就先过登录门
+    var savedUser = readSavedUser();
+    if (savedUser && savedUser.userId) {
+        USER_ID = savedUser.userId;
+        hideLoginMask();
+        refresh();
+        loadProfile();
+    } else {
+        showLoginMask();
+    }
 
     // 地图是渐进增强：先让雷达图渲染出来，再后台尝试加载高德接管左侧视图
     loadAMap(function (ok) {

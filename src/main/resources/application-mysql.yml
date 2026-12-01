@@ -1,27 +1,40 @@
-# 生产环境示例：切换到真实 MySQL 时使用
-# 启动方式：java -jar app.jar --spring.profiles.active=mysql
+# ================================================================
+# MySQL Profile
 #
-# 【为什么不默认用它】MySQL 是独立服务，面试官本地得先装、建库、导数据，
-# 与「本地可运行、零配置」的要求冲突。所以默认走 H2 文件模式，
-# MySQL 只在真实部署时启用——代码一行不用改，只换 profile。
-
-server:
-  address: 0.0.0.0
+# 启用方式：
+#   java -jar app.jar --spring.profiles.active=mysql
+#   或设置环境变量 SPRING_PROFILES_ACTIVE=mysql
+#
+# 前置条件：
+#   1. MySQL 8 已启动
+#   2. 已建库：CREATE DATABASE lbs_coupon DEFAULT CHARSET utf8mb4;
+#   3. 账号有建表权限（首次启动自动建表并灌演示数据）
+#
+# 【为什么默认不用 MySQL】作业要求「本地可运行」。
+# 让面试官为了跑起来先装一个 MySQL，验收成本太高；H2 文件库双击即用。
+# 但仍提供完整 MySQL 脚本与 profile，因为这个项目的生产形态就是 MySQL。
+# ================================================================
 
 spring:
   datasource:
-    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:lbs_coupon}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     driver-class-name: com.mysql.cj.jdbc.Driver
-    username: ${DB_USER:lbs}
-    password: ${DB_PASSWORD:}
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:lbs_coupon}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:root}
     hikari:
-      maximum-pool-size: 20
-      minimum-idle: 5
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 5000
 
+  # 建表与演示数据都换成 MySQL 方言版本（DATEADD -> DATE_ADD、CLOB -> TEXT）
   sql:
     init:
-      # MySQL 环境下不自动建表和灌数据，由 DBA 或迁移脚本负责
-      mode: never
+      mode: always
+      schema-locations: classpath:sql/mysql/schema.sql
+      data-locations: classpath:sql/mysql/data.sql
+      continue-on-error: false
 
-app:
-  open-browser: false
+  # MySQL profile 下不需要 H2 控制台
+  h2:
+    console:
+      enabled: false
