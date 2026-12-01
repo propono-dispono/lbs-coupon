@@ -56,7 +56,7 @@ cp start.sh "$STAGE/start.sh"
 chmod +x "$STAGE/start.sh"
 
 # 给面试官看的三步说明（GBK 编码，Windows 记事本直接双击能读）
-cp 运行说明.txt "$STAGE/运行说明.txt"
+cp 0-先看我.txt "$STAGE/0-先看我.txt"
 
 cp README.md "$STAGE/README.md" 2>/dev/null || true
 mkdir -p "$STAGE/docs"
