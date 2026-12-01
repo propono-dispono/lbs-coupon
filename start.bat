@@ -23,14 +23,14 @@ echo  【关闭服务】直接关掉这个黑窗口，或者按 Ctrl+C
 echo  ==========================================================
 echo.
 
-"%JAVA%" -jar "%APP_JAR%"
+"%JAVA%" -Dfile.encoding=GBK -Dstdout.encoding=GBK -Dstderr.encoding=GBK -jar "%APP_JAR%"
 goto :end
 
 :systemjava
 echo  [提示] 未找到内置 JRE，改用系统已安装的 Java
 where java >nul 2>nul
 if errorlevel 1 goto :nojava
-java -jar "%APP_JAR%"
+java -Dfile.encoding=GBK -Dstdout.encoding=GBK -Dstderr.encoding=GBK -jar "%APP_JAR%"
 goto :end
 
 :nojava

@@ -993,6 +993,12 @@
 
     // ---------------------------------------------------------------- 用户
 
+    function renderProfile(u) {
+        $('userAvatar').textContent = (u.nickname || '用').charAt(0);
+        $('userName').textContent = u.nickname + ' · ' + u.unusedCount + ' 张券';
+        $('btnUser').title = u.levelName + ' · 累计领取 ' + u.claimedCount + ' 张';
+    }
+
     /**
      * 加载当前用户信息。
      *
@@ -1001,11 +1007,7 @@
      * 不是把前端传什么就存什么——这个边界要守住。
      */
     function loadProfile() {
-        api('/api/users/' + USER_ID + '/profile').then(function (u) {
-            $('userAvatar').textContent = (u.nickname || '用').charAt(0);
-            $('userName').textContent = u.nickname + ' · ' + u.unusedCount + ' 张券';
-            $('btnUser').title = u.levelName + ' · 累计领取 ' + u.claimedCount + ' 张';
-        }).catch(function () {
+        api('/api/users/' + USER_ID + '/profile').then(renderProfile).catch(function () {
             $('userName').textContent = '游客';
         });
     }
@@ -1098,13 +1100,30 @@
     bindEvents();
     bindLogin();
 
-    // 有本地身份就直接进；没有就先过登录门
+    // 有本地身份时，先向服务端确认这个人还在，再决定进不进
     var savedUser = readSavedUser();
     if (savedUser && savedUser.userId) {
         USER_ID = savedUser.userId;
-        hideLoginMask();
-        refresh();
-        loadProfile();
+        api('/api/users/' + USER_ID + '/profile').then(function (u) {
+            // 身份有效：直接进主界面
+            hideLoginMask();
+            renderProfile(u);
+            refresh();
+        }).catch(function () {
+            /*
+             * 【这是一个真实踩过的坑】本地 localStorage 存着 userId=4，
+             * 但服务端重建过数据库（清空 data 目录），新库里根本没有 4 号用户。
+             * 之前这里只看「本地有没有记录」，于是跳过了登录门，直接以 4 号用户身份请求，
+             * 结果顶部显示「游客」、领券时报「用户不存在」，而界面上又找不到登录入口。
+             * 现在改成先验一次身份，失效就清掉本地记录、退回登录门。
+             */
+            try {
+                localStorage.removeItem(USER_STORAGE_KEY);
+            } catch (e) {
+                // 忽略
+            }
+            showLoginMask();
+        });
     } else {
         showLoginMask();
     }
