@@ -77,6 +77,13 @@
 
 <div class="toast" id="toast"></div>
 
+<!--
+  百度地图必须用静态 <script> 引入，不能用 JS 动态插入。
+  它的入口脚本（v=3.0&ak=...）只有 270 字节，内部靠 document.write 再插入真正的 getscript；
+  而 document.write 在 DOM 加载完成后调用会把整个页面清掉，地图反而更出不来。
+  放在 app.js 之前，保证 app.js 执行时 BMap 已经就绪。
+-->
+<script src="https://api.map.baidu.com/api?v=3.0&ak=Rx5edSNu3y9Oe72PTxYFdsM3zjptNhOb"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

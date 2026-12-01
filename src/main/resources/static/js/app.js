@@ -145,140 +145,147 @@
      * 【为什么这么做】直接把地图写死在 HTML 里，一旦瓦片被墙，整块区域就是空白，
      * 面试现场会出现「左边全白、右边有券」的诡异画面。渐进增强保证任何网络下都有东西可看。
      */
-    // ---------------------------------------------------------------- 高德地图
+    // ---------------------------------------------------------------- 百度地图
 
     /**
-     * 高德 JS API 配置。
+     * 百度地图 JS API 配置。
      *
-     * 【为什么最后落到高德】前面依次试过：自绘 SVG 雷达图（画不出真实街道）、
-     * Leaflet + 高德瓦片（能画地图，但地点搜索只能查自己库里那几十条门店与城市）、
-     * 免费 Nominatim（当前网络下 CONNECT 502 连不通）。
-     * 要做到「输入任意地点都能定位」并且「定位精确到百米」，只能接真实的地理编码与定位服务。
+     * 【为什么从高德换到百度】高德的 WiFi 热点库在这个网络环境下，把「广工大学城西生活区」
+     * 匹配到了 3 公里外的「新造镇金装里科技公司」；而同一网络下百度定位是正确的。
+     * 既然实测百度更准，就换过来。
      *
-     * 【Key 放在前端这件事，说清楚】JS API 的 Key 必须出现在浏览器里，这是机制决定的，
-     * 藏在任何地方都等于公开。真正的防护是在高德控制台配「域名白名单」，
-     * 而不是把它从代码里挖走藏起来。
+     * 【坐标系必须处理，这是最容易翻车的地方】
+     * 百度用 BD-09，它是 GCJ-02 再偏移一次的产物：
+     * <ul>
+     *   <li>门店坐标存的是 GCJ-02（国内地图拾取的通用格式），画到百度地图前要转成 BD-09；</li>
+     *   <li>百度定位返回的是 BD-09，发给后端算距离前要转回 GCJ-02。</li>
+     * </ul>
+     * 少了任何一步，所有点位都会整体偏移 500 米左右，而且很难察觉。
      */
-    var AMAP_KEY = 'f8274ea6437df2fef02b71feb63c0864';
-    var AMAP_SECRET = 'f8f3e4cc3ec3f5ec02e85254a0833746';
+    var BAIDU_AK = 'Rx5edSNu3y9Oe72PTxYFdsM3zjptNhOb';
 
     var mapState = {
         ready: false,
         map: null,
         markers: [],
         circle: null,
-        centerMarker: null
+        centerMarker: null,
+        mapClickHandler: null
     };
 
-    /** 动态加载高德 JS API。8 秒还没就绪就放弃，退回自绘雷达图 */
-    function loadAMap(done) {
-        if (window.AMap) {
+    /** GCJ-02 → BD-09。门店坐标存的是 GCJ-02，画到百度地图上前必须转 */
+    function gcj02ToBd09(lat, lng) {
+        var xPi = Math.PI * 3000.0 / 180.0;
+        var z = Math.sqrt(lng * lng + lat * lat) + 0.00002 * Math.sin(lat * xPi);
+        var theta = Math.atan2(lat, lng) + 0.000003 * Math.cos(lng * xPi);
+        return [z * Math.sin(theta) + 0.006, z * Math.cos(theta) + 0.006];
+    }
+
+    /** BD-09 → GCJ-02。百度定位结果要交给后端算距离，必须先转回来 */
+    function bd09ToGcj02(lat, lng) {
+        var xPi = Math.PI * 3000.0 / 180.0;
+        var x = lng - 0.0065;
+        var y = lat - 0.006;
+        var z = Math.sqrt(x * x + y * y) - 0.00002 * Math.sin(y * xPi);
+        var theta = Math.atan2(y, x) - 0.000003 * Math.cos(x * xPi);
+        return [z * Math.sin(theta), z * Math.cos(theta)];
+    }
+
+    /**
+     * 等待百度地图就绪。
+     *
+     * 【为什么这里不动态插入 script】百度 API 的入口脚本内部用 document.write 插入真实脚本，
+     * 而 document.write 在 DOM 加载完成后调用会清空整个文档——所以百度必须在 index.html 里
+     * 用静态 <script> 引入（见 index.html 末尾）。这里只负责等它挂载好，并设一个上限。
+     */
+    function loadBMap(done) {
+        if (window.BMap) {
             done(true);
             return;
         }
-        var settled = false;
-
-        function finish(ok) {
-            if (settled) return;
-            settled = true;
-            done(ok);
-        }
-
-        // 新版 JS API 强制要求安全密钥，且必须在加载脚本之前挂到 window 上
-        window._AMapSecurityConfig = { securityJsCode: AMAP_SECRET };
-
-        var s = document.createElement('script');
-        s.async = true;
-        s.src = 'https://webapi.amap.com/maps?v=2.0&key=' + AMAP_KEY
-            + '&plugin=AMap.AutoComplete,AMap.PlaceSearch,AMap.Geolocation,AMap.Scale,AMap.ToolBar';
-        s.onload = function () {
-            // onload 时 AMap 可能还没挂载完，留一帧
-            setTimeout(function () { finish(!!window.AMap); }, 80);
-        };
-        s.onerror = function () { finish(false); };
-        document.head.appendChild(s);
-
-        setTimeout(function () { finish(!!window.AMap); }, 8000);
+        var tries = 0;
+        var timer = setInterval(function () {
+            if (window.BMap) {
+                clearInterval(timer);
+                done(true);
+            } else if (++tries > 25) {
+                clearInterval(timer);
+                done(false);
+            }
+        }, 100);
     }
 
     function initMap() {
-        mapState.map = new window.AMap.Map('map', {
-            zoom: 14,
-            // 【坐标系】高德是 [经度, 纬度] 顺序，和 Leaflet 的 [纬度, 经度] 正好相反
-            center: [state.lng, state.lat],
-            viewMode: '2D',
-            resizeEnable: true
-        });
+        mapState.map = new window.BMap.Map('map');
+        var start = gcj02ToBd09(state.lat, state.lng);
+        mapState.map.centerAndZoom(new window.BMap.Point(start[1], start[0]), 14);
+        mapState.map.enableScrollWheelZoom(true);
+        mapState.map.addControl(new window.BMap.NavigationControl());
+        mapState.map.addControl(new window.BMap.ScaleControl());
 
-        mapState.map.addControl(new window.AMap.Scale());
-        mapState.map.addControl(new window.AMap.ToolBar({
-            position: { right: '16px', bottom: '56px' }
-        }));
-
-        // 校正模式：点了「标记真实位置」之后，在地图上点哪算哪
-        mapState.map.on('click', function (e) {
+        // 校正模式：点了「标记我的真实位置」之后，地图点哪算哪
+        mapState.mapClickHandler = function (e) {
             if (!calibrateMode) return;
-            var lng = e.lnglat.getLng();
-            var lat = e.lnglat.getLat();
+            var gcj = bd09ToGcj02(e.point.lat, e.point.lng);
             exitCalibrate();
-            state.myLat = lat;
-            state.myLng = lng;
-            state.lat = lat;
-            state.lng = lng;
-            state.accuracy = 0;
-            state.locationSource = 'manual';
-            state.locationName = '我校正的位置';
-            $('addrSearch').value = state.locationName;
-            toast('已按你标记的位置重新查询', 'success');
-            refresh();
-        });
+            applyManualLocation(gcj[0], gcj[1]);
+        };
+        mapState.map.addEventListener('click', mapState.mapClickHandler);
 
         mapState.ready = true;
         $('mapWrap').classList.add('has-map');
     }
 
     /**
+     * 用 Label 承载 HTML 画圆点。
+     *
+     * 【为什么不用 BMap.Icon】Icon 需要一个图片 URL（本地文件或网络图），
+     * 而绿色/红色圆点用 CSS 画最省事、也最清晰。Label 支持 HTML 内容且能自定义样式，
+     * 把它的默认边框和背景清掉就是一个纯圆点。
+     */
+    function makeDot(className, point) {
+        var label = new window.BMap.Label('<div class="' + className + '"></div>', {
+            position: point,
+            offset: new window.BMap.Size(-10, -10)
+        });
+        label.setStyle({
+            border: 'none',
+            backgroundColor: 'transparent',
+            padding: '0',
+            lineHeight: '0'
+        });
+        return label;
+    }
+
+    /**
      * 重画覆盖物。三类元素语义严格分开：
-     * <ul>
-     *   <li>绿点 = 当前查询中心（搜索选中的地方，或者我定位到的位置）</li>
-     *   <li>绿圈 = 5 公里查询半径，半径值与请求后端的 radiusKm 同源，保证「圈里的就是列表里的」</li>
-     *   <li>红点 = 圈内且当前有券可领的门店；灰点 = 圈内但暂时无券</li>
-     * </ul>
+     * 绿点 = 查询中心；绿圈 = 5 公里（半径与后端 radiusKm 同源）；红点 = 圈内有券门店。
      */
     function updateMap() {
         var map = mapState.map;
         if (!map) return;
 
-        map.remove(mapState.markers);
-        if (mapState.circle) map.remove(mapState.circle);
-        if (mapState.centerMarker) map.remove(mapState.centerMarker);
+        map.clearOverlays();
         mapState.markers = [];
 
+        var bdCenter = gcj02ToBd09(state.lat, state.lng);
+        var center = new window.BMap.Point(bdCenter[1], bdCenter[0]);
+
         // 绿点：查询中心
-        mapState.centerMarker = new window.AMap.Marker({
-            position: [state.lng, state.lat],
-            content: '<div class="center-dot"></div>',
-            offset: new window.AMap.Pixel(-10, -10),
-            zIndex: 200,
-            title: state.locationName
-        });
-        mapState.centerMarker.setMap(map);
+        mapState.centerMarker = makeDot('center-dot', center);
+        map.addOverlay(mapState.centerMarker);
 
         // 绿圈：5 公里范围
-        mapState.circle = new window.AMap.Circle({
-            center: [state.lng, state.lat],
-            radius: RADIUS_KM * 1000,
+        mapState.circle = new window.BMap.Circle(center, RADIUS_KM * 1000, {
             strokeColor: '#16a34a',
             strokeWeight: 2,
             strokeOpacity: 0.85,
             strokeStyle: 'dashed',
             fillColor: '#16a34a',
-            fillOpacity: 0.05,
-            zIndex: 10
+            fillOpacity: 0.05
         });
-        mapState.circle.setMap(map);
+        map.addOverlay(mapState.circle);
 
-        // 每家门店在圈内有几张可领券
         var couponCount = {};
         state.coupons.forEach(function (c) {
             (c.availableStores || []).forEach(function (s) {
@@ -286,42 +293,43 @@
             });
         });
 
+        var viewPoints = [center];
+
         state.stores.forEach(function (s) {
+            var bd = gcj02ToBd09(s.lat, s.lng);
+            var pt = new window.BMap.Point(bd[1], bd[0]);
+            viewPoints.push(pt);
+
             var n = couponCount[s.id] || 0;
-            var marker = new window.AMap.Marker({
-                position: [s.lng, s.lat],
-                content: '<div class="store-dot' + (n > 0 ? ' active' : '') + '"></div>',
-                offset: new window.AMap.Pixel(-8, -8),
-                zIndex: 100
-            });
+            var label = makeDot('store-dot' + (n > 0 ? ' active' : ''), pt);
 
-            marker.on('click', function () {
-                var info = new window.AMap.InfoWindow({
-                    content: '<div class="map-pop-name">' + esc(s.name) + '</div>'
-                        + '<div class="map-pop-meta">' + esc(s.address) + '</div>'
-                        + '<div class="map-pop-meta" style="margin-top:4px">距中心 ' + esc(s.distanceText) + '</div>'
-                        + (n > 0
-                            ? '<span class="map-pop-badge">' + n + ' 张券可领</span>'
-                            : '<span class="map-pop-badge none">暂无可用券</span>'),
-                    offset: new window.AMap.Pixel(0, -12)
+            label.addEventListener('click', function () {
+                var html = '<div class="map-pop-name">' + esc(s.name) + '</div>'
+                    + '<div class="map-pop-meta">' + esc(s.address) + '</div>'
+                    + '<div class="map-pop-meta" style="margin-top:4px">距中心 ' + esc(s.distanceText) + '</div>'
+                    + (n > 0
+                        ? '<span class="map-pop-badge">' + n + ' 张券可领</span>'
+                        : '<span class="map-pop-badge none">暂无可用券</span>');
+                var info = new window.BMap.InfoWindow(html, {
+                    width: 230,
+                    offset: new window.BMap.Size(0, -16)
                 });
-                info.open(map, [s.lng, s.lat]);
+                map.openInfoWindow(info, pt);
             });
 
-            marker.setMap(map);
-            mapState.markers.push(marker);
+            map.addOverlay(label);
+            mapState.markers.push(label);
         });
 
-        // 视野：中心 + 圈 + 所有门店一起框进画面
-        if (state.stores.length) {
-            map.setFitView([mapState.centerMarker, mapState.circle].concat(mapState.markers),
-                false, [40, 40, 40, 40], 16);
+        // 视野：中心 + 所有门店一起框进画面
+        if (viewPoints.length > 1) {
+            map.setViewport(viewPoints, { margins: [40, 40, 40, 40] });
         } else {
-            map.setZoomAndCenter(13, [state.lng, state.lat]);
+            map.centerAndZoom(center, 13);
         }
     }
 
-    /** 统一入口：高德就绪就画地图，否则退回雷达图 */
+    /** 统一入口：百度就绪就画地图，否则退回雷达图 */
     function renderMapOrRadar() {
         if (mapState.ready) {
             updateMap();
@@ -381,6 +389,20 @@
         calibrateMode = false;
         $('mapWrap').classList.remove('calibrating');
         $('calibrateHint').classList.remove('show');
+    }
+
+    /** 用户在地图上标了真实位置之后，统一走这里更新状态并重新查询 */
+    function applyManualLocation(lat, lng) {
+        state.myLat = lat;
+        state.myLng = lng;
+        state.lat = lat;
+        state.lng = lng;
+        state.accuracy = 0;
+        state.locationSource = 'manual';
+        state.locationName = '我校正的位置';
+        $('addrSearch').value = state.locationName;
+        toast('已按你标记的位置重新查询', 'success');
+        refresh();
     }
 
     /**
@@ -718,24 +740,20 @@
          * 国内访问不到就退化到 IP 定位，实测出现过精度 ±50000 米、直接把广州的用户定位到南京。
          * 高德定位用的是高德自己的 WiFi/基站库，国内通常能到 ±30~100 米。
          */
-        if (window.AMap && window.AMap.Geolocation) {
-            var geo = new window.AMap.Geolocation({
-                enableHighAccuracy: true,
-                timeout: 12000,
-                needAddress: true,
-                extensions: 'all'
-            });
-            geo.getCurrentPosition(function (status, result) {
-                if (status === 'complete' && result.position) {
-                    var addr = result.formattedAddress
-                        || (result.addressComponent && result.addressComponent.township)
+        if (window.BMap && window.BMap.Geolocation) {
+            var geo = new window.BMap.Geolocation();
+            geo.getCurrentPosition(function (r) {
+                if (this.getStatus() === window.BMAP_STATUS_SUCCESS && r.point) {
+                    // 百度定位返回 BD-09，必须转成 GCJ-02 再交给后端算距离
+                    var gcj = bd09ToGcj02(r.point.lat, r.point.lng);
+                    var addr = (r.address
+                        && (r.address.province + r.address.city + r.address.district + r.address.street))
                         || '我的位置';
-                    done(result.position.lat, result.position.lng, result.accuracy, addr,
-                        result.location_type);
+                    done(gcj[0], gcj[1], r.accuracy, addr, 'html5');
                 } else {
                     fallbackBrowserLocate(done, fail);
                 }
-            });
+            }, { enableHighAccuracy: true });
         } else {
             fallbackBrowserLocate(done, fail);
         }
@@ -767,34 +785,47 @@
      * PlaceSearch 一次就返回带 location 的 POI 列表，少一次往返。
      */
     function searchPlace(keyword, cb) {
-        if (!window.AMap || !window.AMap.PlaceSearch) {
+        if (!window.BMap || !window.BMap.LocalSearch) {
             cb([]);
             return;
         }
-        // 复用同一个服务实例，避免每次输入都 new 一个
-        if (!searchPlace._service) {
-            searchPlace._service = new window.AMap.PlaceSearch({
-                pageSize: 10,
-                pageIndex: 1,
-                extensions: 'base'
-            });
-        }
-        searchPlace._service.search(keyword, function (status, result) {
-            if (status !== 'complete' || !result.poiList || !result.poiList.pois) {
+
+        var finished = false;
+
+        function handle(results) {
+            if (finished) return;
+            finished = true;
+            if (!results) {
                 cb([]);
                 return;
             }
-            cb(result.poiList.pois.filter(function (p) {
-                return p.location && p.location.lat && p.location.lng;
-            }).map(function (p) {
-                return {
-                    name: p.name,
-                    full: [p.pname, p.cityname, p.adname, p.address].filter(Boolean).join(' '),
-                    lat: p.location.lat,
-                    lng: p.location.lng
-                };
-            }));
-        });
+            var count = results.getCurrentNumPois ? results.getCurrentNumPois() : 0;
+            var list = [];
+            for (var i = 0; i < count; i++) {
+                var poi = results.getPoi(i);
+                if (!poi || !poi.point) continue;
+                // 百度 POI 的坐标也是 BD-09，转回 GCJ-02 保证全链路一致
+                var gcj = bd09ToGcj02(poi.point.lat, poi.point.lng);
+                list.push({
+                    name: poi.title,
+                    full: [poi.province, poi.city, poi.area, poi.address].filter(Boolean).join(' '),
+                    lat: gcj[0],
+                    lng: gcj[1]
+                });
+            }
+            cb(list);
+        }
+
+        if (!searchPlace._service) {
+            // 第一个参数传「全国」，避免只搜当前视野；renderOptions 关掉自动打点
+            searchPlace._service = new window.BMap.LocalSearch('全国', {
+                onSearchComplete: handle,
+                renderOptions: { map: null, panel: null }
+            });
+        } else {
+            searchPlace._service.setSearchCompleteCallback(handle);
+        }
+        searchPlace._service.search(keyword);
     }
 
     /**
@@ -991,8 +1022,8 @@
     bindEvents();
     refresh();
 
-    // 地图是渐进增强：先让雷达图渲染出来，再后台尝试加载高德接管左侧视图
-    loadAMap(function (ok) {
+    // 地图是渐进增强：先让雷达图渲染出来，再后台尝试加载百度地图接管左侧视图
+    loadBMap(function (ok) {
         if (!ok) {
             return; // 保持雷达图
         }
